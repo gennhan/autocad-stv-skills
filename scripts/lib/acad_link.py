@@ -99,6 +99,12 @@ def doubles(values):
     return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, tuple(float(v) for v in values))
 
 
+def object_array(objs):
+    """Mảng đối tượng AutoCAD (vd vòng biên cho Hatch.AppendOuterLoop)."""
+    pythoncom, _, client = _com()
+    return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, tuple(objs))
+
+
 class ComSession:
     """Phiên COM. Dùng `with ComSession() as s:`; phiên tự mở thì tự đóng khi thoát (trừ keep_open=True)."""
 

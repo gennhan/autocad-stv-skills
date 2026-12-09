@@ -1,0 +1,36 @@
+{
+  "_ghi_chu": "Mẫu bảng kê (TCVN 3824:1983, standards C09 §6). Ưu tiên mẫu cơ quan khi có; hiện cơ quan chưa có mẫu bảng kê riêng nên dùng hai mẫu dưới.",
+  "tren_ban_ve": {
+    "_nguon": "C09 §6.2 (VK2 H.9-17): đặt sát trên khung tên, tiêu đề ở dưới cùng, số vị trí tăng dần từ dưới lên; hàng tiêu đề 10, hàng ghi 8. Căn mép phải với khung tên [KN].",
+    "cot": [
+      {"khoa": "vi_tri", "tieu_de": "Vị trí", "rong": 10, "can": "giua"},
+      {"khoa": "ky_hieu", "tieu_de": "Ký hiệu", "rong": 25, "can": "trai"},
+      {"khoa": "ten", "tieu_de": "Tên gọi", "rong": 45, "can": "trai"},
+      {"khoa": "so_luong", "tieu_de": "Số lượng", "rong": 10, "can": "giua"},
+      {"khoa": "vat_lieu", "tieu_de": "Vật liệu", "rong": 25, "can": "trai"},
+      {"khoa": "ghi_chu", "tieu_de": "Ghi chú", "rong": 25, "can": "trai"}
+    ],
+    "cao_tieu_de": 10,
+    "cao_hang": 8,
+    "cao_chu": 3.5,
+    "cao_chu_tieu_de": 3.5
+  },
+  "to_rieng": {
+    "_nguon": "C09 §6.1 (VK2 H.9-16, TCVN 3824): tờ A4, hàng tiêu đề 15, hàng ghi ≥ 8, khung tên tài liệu chữ (mẫu cơ quan BK 185×40). Thứ tự phần: Tài liệu → Tổ hợp → Đơn vị lắp → Chi tiết → Sản phẩm tiêu chuẩn → Sản phẩm khác → Vật liệu → Bộ; tiêu đề phần gạch chân ở cột Tên gọi.",
+    "_kn": "[KN] VK2 ghi cột Khổ 6 – Miền 8 – Vị trí 8 (tổng 187 mm, rộng hơn khung A4 185 mm). Dùng Miền 6 (như ГОСТ 2.106 mẫu 1) để tổng 185 mm.",
+    "cot": [
+      {"khoa": "kho", "tieu_de": "Khổ", "rong": 6, "can": "giua"},
+      {"khoa": "mien", "tieu_de": "Miền", "rong": 6, "can": "giua"},
+      {"khoa": "vi_tri", "tieu_de": "Vị trí", "rong": 8, "can": "giua"},
+      {"khoa": "ky_hieu", "tieu_de": "Ký hiệu", "rong": 70, "can": "trai"},
+      {"khoa": "ten", "tieu_de": "Tên gọi", "rong": 63, "can": "trai"},
+      {"khoa": "so_luong", "tieu_de": "Số lượng", "rong": 10, "can": "giua"},
+      {"khoa": "ghi_chu", "tieu_de": "Chú thích", "rong": 22, "can": "trai"}
+    ],
+    "cao_tieu_de": 15,
+    "cao_hang": 8,
+    "cao_chu": 3.5,
+    "cao_chu_tieu_de": 3.5,
+    "thu_tu_phan": ["Tài liệu", "Tổ hợp", "Đơn vị lắp", "Chi tiết", "Sản phẩm tiêu chuẩn", "Sản phẩm khác", "Vật liệu", "Bộ"]
+  }
+}

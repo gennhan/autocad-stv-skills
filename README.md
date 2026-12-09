@@ -2,7 +2,7 @@
 
 Skill (định dạng Agent Skills, dùng được trên Claude Code và Google Antigravity) để dựng và chuẩn hóa bản vẽ AutoCAD theo TCVN cho cơ khí. Thuộc bộ công cụ STV, cùng với STVPlot và STV Mechanical Standard.
 
-Phiên bản: xem `VERSION`. Đã xong GĐ2 (W1 PDF vector → DWG); **GĐ3 lô 1 – khung bản vẽ mẫu cơ quan**.
+Phiên bản: xem `VERSION`. Đã xong GĐ1–GĐ3: W1 PDF vector → DWG, W4 vẽ từ spec (khung mẫu cơ quan, ký hiệu, bảng kê), in PDF bằng STVPlot.
 
 ## Đã có
 - Spec `stv.dwg/1.0` và bộ kiểm (`scripts/validate_spec.py`).
@@ -17,7 +17,6 @@ Phiên bản: xem `VERSION`. Đã xong GĐ2 (W1 PDF vector → DWG); **GĐ3 lô 
 ## Lộ trình
 | GĐ | Nội dung |
 |---|---|
-| 3 | W4 mở rộng – khung tên, bảng kê, hatch, GD&T, nhám, layout; in bằng STVPlot |
 | 4 | W3 – rà soát và sửa DWG theo TCVN, chuyển chữ TCVN3 |
 | 5 | W2 – ảnh/scan → DWG |
 | 6 | Eval, hướng dẫn sử dụng, phát hành v1.0.0 |

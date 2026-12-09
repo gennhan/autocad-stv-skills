@@ -77,7 +77,7 @@ def test_old_v2_spec_accepted():
     (lambda s: s["entities"].append({"id": "bao", "type": "line", "start": [0, 0], "end": [1, 1]}), "id_duy_nhat"),
     (lambda s: s["entities"].append({"type": "circle", "center": [0, 0], "radius": -1}), "duong:"),
     (lambda s: s["entities"].append({"type": "line", "start": [0, "x"], "end": [1, 1]}), "toa_do:"),
-    (lambda s: s["entities"].append({"type": "spline", "points": []}), "loai:"),
+    (lambda s: s["entities"].append({"type": "xline", "points": []}), "loai:"),
     (lambda s: s["entities"].append({"type": "arc", "center": [0, 0], "radius": 2}), "truong:"),
     (lambda s: s["constraints"].append({"id": "sai", "type": "sum", "terms": [1, 2], "expected": 4}), "rang_buoc:sai"),
 ])

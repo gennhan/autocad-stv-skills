@@ -17,6 +17,9 @@ Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-s
 ## Khung bản vẽ mẫu cơ quan (người dùng cung cấp)
 `D:\Claude\AutoCAD STV Skills\Template\Mau A0.dwg` … `Mau A4.dwg` (09/12/2026). `scripts/tao_khung.py` trích nét và nhãn của block `Khung ten 1`, `Khung ten BK` cùng kích thước khung vào `data/khung_mau.json` (kèm sha256). Không chép file DWG vào repo. Họ tên người ký trong mẫu chỉ ghi vào `config/site.local.json`.
 
+## STVPlot
+`D:\Claude\LispCAD\STVPlot V2.4.0` (của người dùng). `scripts/stvplot_run.py` chỉ nạp và gọi lệnh `STVPLOT-AUTO`, không chép mã Lisp.
+
 ## STV Mechanical Standard
 https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submodule `standards/` (tag v1.1.0). Đây là nguồn của mọi trị số tiêu chuẩn.
 

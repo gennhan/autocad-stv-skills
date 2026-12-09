@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 0.3.0 – 09/12/2026 (GĐ3 lô 2: ký hiệu, bảng kê, STVPlot)
+- Font kiểu chữ TCVN: **Arial** (theo người dùng), bỏ ưu tiên TCVN 7284.
+- Spec + `draw_spec` (ezdxf và COM): `hatch`, `spline`, `ellipse`, `mleader`, `balloon`, `roughness` (block `STV_NHAM`, `STV_NHAM_CAT`, `STV_NHAM_KHONG` có thuộc tính RA, B03), `gdt` (TOLERANCE + LEADER, B01), `parts_list` (bảng kê trên khung tên, C09 §6.2); text `align`; `metadata.khung` dạng danh sách.
+- `lib/ky_hieu.py`, `lib/bang_ke.py`, `data/bang_ke.json`.
+- `scripts/tao_bang_ke.py`: tờ bảng kê A4 nhiều trang (C09 §6.1), tiêu đề phần theo TCVN 3824.
+- `scripts/stvplot_run.py`: in DWG ra PDF bằng STVPLOT-AUTO trong phiên AutoCAD riêng.
+- MLeader: gạch chân toàn bộ chữ (mã 8) để số vị trí nằm trên giá – mã 5 không tác dụng với chữ một dòng; COM AddLeader dùng mã 2 (đường thẳng có mũi tên).
+- `acad_link.object_array()`.
+- 69 test offline (thêm `tests/test_lo2.py`); mẫu `samples/mau_ban_ve_lap.json`, `samples/bang_ke_mau.csv`.
+
 ## 0.3.0-lo1 – 09/12/2026 (GĐ3 lô 1: khung bản vẽ mẫu cơ quan)
 - `scripts/tao_khung.py --trich`: đọc DWG mẫu A0–A4 (bản sao, phiên AutoCAD riêng) → `data/khung_mau.json` (khổ, lề đo được, sha256, nét + nhãn khung tên TK 185×55 và BK 185×40); họ tên/ngày → `config/site.local.json`.
 - `scripts/lib/khung.py`: block khung `STV_KHUNG_A0..A4` và khung tên `STV_KHUNG_TEN`, `STV_KHUNG_TEN_BK` có thuộc tính (ezdxf và COM); điền từ khung tên đọc được (giữ đúng hàng người ký), co chữ vừa ô theo metric font (`lib/chu.py`); `mac_dinh: false` cho tài liệu dựng lại.

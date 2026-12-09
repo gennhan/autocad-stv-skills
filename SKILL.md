@@ -18,7 +18,9 @@ Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thư�
 ## Chọn luồng
 | Việc người dùng cần | Luồng | Trạng thái |
 |---|---|---|
-| Vẽ bản vẽ 2D từ thông số/đặc tả | W4 – `draw_spec.py` | Dùng được; khung + khung tên mẫu cơ quan qua `metadata.khung` (GĐ3 lô 1). Bảng kê, hatch, GD&T, nhám: GĐ3 lô 2 |
+| Vẽ bản vẽ 2D từ thông số/đặc tả | W4 – `draw_spec.py` | Dùng được: hình học, kích thước, hatch, mleader, số vị trí, nhám, GD&T, bảng kê, khung tên. Đọc `references/W4_ve-tu-dong-tu-spec.md` |
+| Tờ bảng kê A4 (TCVN 3824) | `tao_bang_ke.py` | Dùng được |
+| In PDF theo khung (STVPlot) | `stvplot_run.py` | Dùng được (nạp STVPlot vào phiên AutoCAD riêng) |
 | Khung bản vẽ / khung tên A0–A4 theo mẫu cơ quan | `lib/khung.py`, `tcvn_setup.py --khung` | Dùng được. Đọc `references/R5_khung-ban-ve-mau.md` |
 | Tạo template / áp layer, nét, dimstyle TCVN | `tcvn_setup.py` | Dùng được |
 | Kiểm cấu trúc một DWG | `inspect_dwg.py` | Dùng được |
@@ -39,6 +41,8 @@ scripts/tcvn_setup.py --out STV_TCVN_A3.dwt --kho-giay A3 --com    # template TC
 scripts/tcvn_setup.py --out STV_A3.dwt --kho-giay A3 --khung --com # template có khung + khung tên mẫu cơ quan
 scripts/tcvn_setup.py --in cu.dwg --out cu_tcvn.dwg --com          # áp thiết lập vào bản sao
 scripts/inspect_dwg.py --dwg ra.dwg --kho-giay A3 --report i.json
+scripts/stvplot_run.py --dwg ra.dwg --out ra.pdf                   # in PDF bằng STVPlot (khung = block)
+scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bảng kê A4
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dwg           # W1: PDF vector → DWG + chồng hình
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dxf --meta m.json   # khai báo khung tên khi đọc sai
 ```
@@ -59,3 +63,4 @@ Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`sta
 - `references/R4_anh-xa-tcvn-cad.md` – bảng layer, nét, chữ, dimstyle và nguồn.
 - `references/W1_pdf-vector-sang-dwg.md` – luồng PDF vector → DWG.
 - `references/R5_khung-ban-ve-mau.md` – khung A0–A4, khung tên có thuộc tính, cập nhật khi cơ quan đổi mẫu.
+- `references/W4_ve-tu-dong-tu-spec.md` – entity GĐ3, bảng kê, in STVPlot.

@@ -39,5 +39,9 @@
     "_ghi_chu": "Họ tên/ngày mặc định theo mẫu khung tên (TK, BK). tao_khung.py ghi phần này vào site.local.json.",
     "TK": {},
     "BK": {}
+  },
+  "stvplot": {
+    "lsp": "D:\\Claude\\LispCAD\\STVPlot V2.4.0\\STVPlot_V2.4.lsp",
+    "_ghi_chu": "Dùng cho scripts/stvplot_run.py (lệnh STVPLOT-AUTO)."
   }
 }

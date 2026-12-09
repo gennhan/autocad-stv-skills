@@ -29,7 +29,7 @@ Tên layer theo `standards/config/site.example.json` (mục `inventor.layer`), �
 **LTSCALE [KN]** = bề rộng nét đậm của nhóm (0,5 hoặc 0,7). Với nhóm 0,5, nét đứt cho gạch 6 mm và khe 1,5 mm, nằm trong khoảng thường dùng (gạch 2–8 mm, khe 1–2 mm). PSLTSCALE = 1. Bản vẽ đặt trong model space ở tỷ lệ 1:k thì nhân thêm k; phần này GĐ3 xử lý cùng layout.
 
 ## Chữ (C02 §3)
-- Text style `TCVN`, font **Arial** (`arial.ttf`). Đây là [KN] vì máy không có ISOCPEUR. Toàn bản vẽ dùng một font.
+- Text style `TCVN`, font **Arial** (`arial.ttf`) theo quyết định của người dùng (09/12/2026). Toàn bản vẽ dùng một font. ISOCPEUR không có chữ có dấu; TCVN 7284 có trên máy nhưng không dùng.
 - Khổ chữ chọn trong dãy 1,8 · 2,5 · 3,5 · 5 · 7 · 10 · 14 · 20. Mặc định 3,5; chữ số kích thước ≥ 2,5 (C04 §3).
 - Font TCVN3 (`VNTIME.TTF`, `VN*.SHX`) chỉ dùng để **đọc** bản vẽ cũ. `lib/tcvn3.py` giải mã chữ TCVN3 sang Unicode.
 

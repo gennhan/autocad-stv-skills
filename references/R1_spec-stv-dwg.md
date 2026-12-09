@@ -76,7 +76,7 @@ Layer mặc định theo loại lấy từ `data/tcvn_cad.json` → `layer_mac_d
 
 Nếu không số nào trùng, chữ được ghi đè nguyên văn và báo cáo có cảnh báo.
 
-GĐ3 sẽ thêm các loại: `hatch`, `spline`, `ellipse`, `mleader`, `block`/thuộc tính, khung GD&T, ký hiệu nhám, khung tên, bảng kê.
+**GĐ3 (đã có):** `hatch`, `spline`, `ellipse`, `mleader`, `balloon` (số vị trí), `roughness` (nhám), `gdt` (khung dung sai hình học), `parts_list` (bảng kê) – trường và quy tắc ở `W4_ve-tu-dong-tu-spec.md`. Khung + khung tên: `metadata.khung` (R5).
 
 ## Ràng buộc
 Số hạng là số, hoặc tham chiếu `"<id>.<thuộc tính>"`. Thuộc tính gồm: `radius`, `diameter`, `length`, `width`, `height`, `dx`, `dy`, `x`, `y`.

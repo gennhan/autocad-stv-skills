@@ -16,7 +16,10 @@ PROFILES = ("thiet-ke", "strict-dimensioned", "general", "hybrid", "visual-trace
 EVIDENCE = ("known", "scaled", "inferred", "unreadable")
 CAL_METHODS = ("dimension-anchor", "affine", "homography", "sheet-scale", "vector-pdf", "visual-only")
 ANNOTATION_TYPES = {"text", "mtext", "linear_dimension", "aligned_dimension", "radial_dimension",
-                    "diameter_dimension", "angular_dimension"}
+                    "diameter_dimension", "angular_dimension", "mleader", "balloon", "roughness", "gdt",
+                    "parts_list"}
+TEXT_ALIGN = ("trai", "trai_giua", "giua", "phai_giua")
+ROUGHNESS_KINDS = ("co_ban", "cat_got", "khong_cat")
 DIM_SUPPRESS = ("ext1", "ext2", "dim1", "dim2")
 
 # Trường bắt buộc theo loại entity (tọa độ CAD, góc theo độ)
@@ -34,8 +37,16 @@ ENTITY_FIELDS = {
     "radial_dimension": ("center", "chord"),
     "diameter_dimension": ("center", "chord"),
     "angular_dimension": ("center", "p1", "p2", "dimline"),
+    "hatch": ("boundary",),
+    "spline": ("points",),
+    "ellipse": ("center", "major_axis", "ratio"),
+    "mleader": ("text", "points"),
+    "balloon": ("number", "points"),
+    "roughness": ("point",),
+    "gdt": ("point", "frames"),
+    "parts_list": ("rows",),
 }
-POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord", "text_point")
+POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord", "text_point", "major_axis")
 POSITIVE_FIELDS = ("radius", "height", "width", "size", "width_factor")
 
 
@@ -57,11 +68,22 @@ def normalize(spec):
     return spec
 
 
-def khung_of(meta):
-    """metadata.khung chuẩn hóa: True → khung theo kho_giay; dict giữ khóa kho, mau, goc, thuoc_tinh. None = không có."""
+def khung_list(meta):
+    """metadata.khung chuẩn hóa thành danh sách (nhiều tờ trên một model: bảng kê nhiều trang)."""
     kh = meta.get("khung")
     if not kh:
-        return None
+        return []
+    items = kh if isinstance(kh, list) else [kh]
+    return [_khung_one(meta, x) for x in items]
+
+
+def khung_of(meta):
+    """Khung đầu tiên (hoặc None)."""
+    lst = khung_list(meta)
+    return lst[0] if lst else None
+
+
+def _khung_one(meta, kh):
     if kh is True:
         kh = {}
     out = dict(kh)
@@ -187,14 +209,17 @@ def validate(spec, profile=None, spec_path=None):
     if "drawing_scale" in meta:
         rep.check("drawing_scale", finite(meta["drawing_scale"]) and float(meta["drawing_scale"]) > 0,
                   f"drawing_scale = {meta['drawing_scale']!r} (hệ số mm thật / mm giấy, > 0)")
-    kh = khung_of(meta)
-    if kh is not None:
+    for n, kh in enumerate(khung_list(meta)):
         from . import khung as khmod
-        rep.check("khung:kho", str(kh.get("kho", "")).upper() in khmod.data()["kho_giay"],
+        rep.check(f"khung{n}:kho", str(kh.get("kho", "")).upper() in khmod.data()["kho_giay"],
                   f"khổ {kh.get('kho')!r} (A0–A4)")
-        rep.check("khung:mau", kh.get("mau") in khmod.data()["khung_ten"], f"mẫu khung tên {kh.get('mau')!r} (TK, BK)")
+        rep.check(f"khung{n}:mau", kh.get("mau") in khmod.data()["khung_ten"],
+                  f"mẫu khung tên {kh.get('mau')!r} (TK, BK)")
         g = kh.get("goc", [0, 0])
-        rep.check("khung:goc", is_point(g), f"goc = {g!r}")
+        rep.check(f"khung{n}:goc", is_point(g), f"goc = {g!r}")
+    if any(e.get("type") == "parts_list" and e.get("vi_tri", "tren_khung_ten") == "tren_khung_ten"
+           for e in spec.get("entities", [])):
+        rep.check("bang_ke:khung", bool(khung_list(meta)), "parts_list đặt trên khung tên cần metadata.khung")
 
     entities = spec.get("entities", [])
     rep.check("co_entity", bool(entities), "spec không có entity nào")
@@ -222,10 +247,29 @@ def validate(spec, profile=None, spec_path=None):
             rep.check(f"truong:{tag}", False, f"{t} thiếu {missing}")
             continue
         bad = [f for f in POINT_FIELDS if f in e and not is_point(e[f])]
-        if t == "polyline":
+        if t in ("polyline", "spline", "mleader", "balloon"):
             pts = e["points"]
             if not (isinstance(pts, list) and len(pts) >= 2 and all(is_point(p) for p in pts)):
                 bad.append("points")
+        if t == "hatch":
+            loops = e["boundary"]
+            if not (isinstance(loops, list) and loops and all(isinstance(l, list) and len(l) >= 3 and
+                                                              all(is_point(p) for p in l) for l in loops)):
+                bad.append("boundary (danh sách vòng, mỗi vòng ≥ 3 điểm)")
+        if t == "text" and e.get("align", "trai") not in TEXT_ALIGN:
+            bad.append(f"align ∈ {TEXT_ALIGN}")
+        if t == "roughness" and e.get("kieu", "cat_got") not in ROUGHNESS_KINDS:
+            bad.append(f"kieu ∈ {ROUGHNESS_KINDS}")
+        if t == "ellipse" and not (finite(e["ratio"]) and 0 < float(e["ratio"]) <= 1):
+            bad.append("ratio ∈ (0, 1]")
+        if t == "gdt":
+            from . import ky_hieu
+            try:
+                ky_hieu.gdt_content(e["frames"])
+            except (ValueError, KeyError, TypeError) as exc:
+                bad.append(f"frames: {exc}")
+        if t == "parts_list" and not (isinstance(e["rows"], list) and all(isinstance(r, dict) for r in e["rows"])):
+            bad.append("rows (danh sách dict)")
         if bad:
             rep.check(f"toa_do:{tag}", False, f"tọa độ không hợp lệ: {bad}")
         nonpos = [f for f in POSITIVE_FIELDS if f in e and (not finite(e[f]) or float(e[f]) <= 0)]

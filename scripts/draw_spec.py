@@ -23,6 +23,15 @@ from lib.report import Report  # noqa: E402
 
 
 AUTO_PREFIX = {"diameter_dimension": "Ø", "radial_dimension": "R"}
+ARROW_BLOCK = "_TCVN30"
+BALLOON_H = 5.0      # [KN] số vị trí cao hơn chữ số kích thước 1–2 khổ (C09 §5): 5 khi chữ kích thước 3,5
+ALIGN_DXF = {"trai_giua": "MIDDLE_LEFT", "giua": "MIDDLE_CENTER", "phai_giua": "MIDDLE_RIGHT"}
+ALIGN_COM = {"trai_giua": 9, "giua": 10, "phai_giua": 11}     # acAlignmentMiddleLeft / MiddleCenter / MiddleRight
+
+
+def hatch_scale(k):
+    """[KN] ANSI31 có bước 3,175 mm ở tỷ lệ 1; gạch mặt cắt cách nhau ≈ 2–3 mm trên giấy → tỷ lệ mẫu = 0,8 × k."""
+    return round(0.8 * float(k), 4)
 
 
 def dim_text(e, measured):
@@ -123,6 +132,7 @@ class DxfWriter:
         import ezdxf
         self.doc = ezdxf.new("R2018", setup=False)
         self.values = tcvn_setup.setup_dxf(self.doc, group, extra_layers, scale)
+        self.scale = float(scale)
         self.doc.header["$INSUNITS"] = specmod.UNITS.get(units, 4)
         self.msp = self.doc.modelspace()
         t = config.tcvn_cad()
@@ -161,7 +171,13 @@ class DxfWriter:
     def text(self, e):
         a = self._attr(e) | {"style": e.get("text_style", self.text_style), "height": float(e.get("height", self.text_h)),
                              "rotation": float(e.get("rotation", 0)), "width": float(e.get("width_factor", 1.0))}
-        self.msp.add_text(str(e["text"]), dxfattribs=a).set_placement(e["point"][:2])
+        t = self.msp.add_text(str(e["text"]), dxfattribs=a)
+        al = e.get("align", "trai")
+        if al in ALIGN_DXF:
+            from ezdxf.enums import TextEntityAlignment
+            t.set_placement(e["point"][:2], align=getattr(TextEntityAlignment, ALIGN_DXF[al]))
+        else:
+            t.set_placement(e["point"][:2])
 
     def mtext(self, e):
         a = self._attr(e) | {"style": e.get("text_style", self.text_style),
@@ -193,6 +209,84 @@ class DxfWriter:
         d.render()
         return note
 
+    # ------------------------------------------------ entity GĐ3 (ezdxf)
+    def hatch(self, e):
+        h = self.msp.add_hatch(dxfattribs=self._attr(e))
+        for loop in e["boundary"]:
+            h.paths.add_polyline_path([p[:2] for p in loop], is_closed=True)
+        pat = str(e.get("pattern", "ANSI31")).upper()
+        if pat == "SOLID":
+            h.set_solid_fill()
+        else:
+            h.set_pattern_fill(pat, scale=float(e.get("pattern_scale", hatch_scale(self.scale))),
+                               angle=float(e.get("pattern_angle", 0)))
+
+    def spline(self, e):
+        pts = [p[:2] for p in e["points"]]
+        if e.get("fit", True):
+            s = self.msp.add_spline(fit_points=pts, dxfattribs=self._attr(e))
+        else:
+            s = self.msp.add_open_spline(pts, dxfattribs=self._attr(e))
+        if e.get("closed"):
+            s.closed = True
+
+    def ellipse(self, e):
+        self.msp.add_ellipse(e["center"][:2], major_axis=e["major_axis"][:2], ratio=float(e["ratio"]),
+                             start_param=math.radians(float(e.get("start_angle", 0))),
+                             end_param=math.radians(float(e.get("end_angle", 360))), dxfattribs=self._attr(e))
+
+    def _mleader(self, e, content, arrow, size, underline):
+        """Có gạch chân: kiểu nối 8 (gạch chân toàn bộ chữ) → chữ nằm trên giá ngang (số vị trí TCVN)."""
+        from ezdxf.math import Vec2
+        from ezdxf.render import mleader
+        pts = [Vec2(p[:2]) for p in e["points"]]
+        last = pts[-1]
+        ml = self.msp.add_multileader_mtext("Standard", dxfattribs=self._attr(e))
+        ml.set_content(content, char_height=size, style=self.text_style)
+        ml.set_arrow_properties(name=arrow, size=self.values["dimasz"] * self.scale)
+        gap = self.values["dimgap"] * self.scale
+        ml.set_connection_properties(landing_gap=gap, dogleg_length=max(float(e.get("gia", 0.0)) * self.scale, 1e-6))
+        conn = mleader.HorizontalConnection.bottom_of_top_line_underline_all if underline else             mleader.HorizontalConnection.middle_of_text
+        ml.set_connection_types(left=conn, right=conn)
+        # như AutoCAD (AddMLeader): mép trái chữ tại điểm cuối; giá đi từ trái sang thì chữ nằm sau giá,
+        # đi từ phải sang thì chữ nằm trên chính giá
+        top = last.y + (size + gap if underline else size / 2)
+        ml.add_leader_line(mleader.ConnectionSide.left, pts[:-1] + [last])
+        ml.build(insert=Vec2(last.x, top))
+
+    def mleader(self, e):
+        arrow = {"mui_ten": ARROW_BLOCK, "cham": "DOTSMALL", "khong": "NONE"}[e.get("dau", "mui_ten")]
+        self._mleader(e, str(e["text"]), arrow, float(e.get("height", self.text_h)) * self.scale, bool(e.get("gach")))
+
+    def balloon(self, e):
+        arrow = {"cham": "DOTSMALL", "mui_ten": ARROW_BLOCK}[e.get("dau", "cham")]
+        self._mleader(e, str(e["number"]), arrow, float(e.get("height", BALLOON_H)) * self.scale, True)
+
+    def roughness(self, e):
+        from lib import ky_hieu
+        k = self.text_h * self.scale
+        name = ky_hieu.ensure_nham_dxf(self.doc, e.get("kieu", "cat_got"), self.text_style, specmod.layer_of(e))
+        ref = self.msp.add_blockref(name, e["point"][:2], dxfattribs=self._attr(e) | {
+            "xscale": k, "yscale": k, "rotation": float(e.get("rotation", 0))})
+        ref.add_auto_attribs({"RA": str(e.get("value", ""))})
+        if e.get("chung"):
+            # nhám chung góc trên phải: "6,3 (√)" – ký hiệu cơ bản trong ngoặc đặt bên phải
+            x, y = e["point"][0], e["point"][1]
+            base = ky_hieu.ensure_nham_dxf(self.doc, "co_ban", self.text_style, specmod.layer_of(e))
+            gap = 2.6 * k
+            self.text({"text": "(", "point": [x + gap, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+            r = self.msp.add_blockref(base, (x + gap + 2.4 * k, y), dxfattribs=self._attr(e) | {"xscale": k, "yscale": k})
+            r.add_auto_attribs({"RA": ""})
+            self.text({"text": ")", "point": [x + gap + 4.8 * k, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+
+    def gdt(self, e):
+        from lib import ky_hieu
+        self.msp.new_entity("TOLERANCE", dxfattribs=self._attr(e) | {
+            "content": ky_hieu.gdt_content(e["frames"]), "insert": tuple(e["point"][:2]) + (0.0,),
+            "dimstyle": self.dim_style})
+        if e.get("leader"):
+            self.msp.add_leader([tuple(p[:2]) for p in e["leader"]], dimstyle=self.dim_style, dxfattribs=self._attr(e))
+
     def khung(self, kh, scale, values):
         from lib import khung
         return khung.insert_dxf(self.msp, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
@@ -221,6 +315,8 @@ class ComWriter:
         self.session = session
         self.doc = session.new_document()
         self.values, self.warnings = tcvn_setup.setup_com(self.doc, group, extra_layers, scale)
+        self.scale = float(scale)
+        self.dim_style = config.tcvn_cad()["dim_style"]["ten"]
         acad_link.set_var(self.doc, "INSUNITS", specmod.UNITS.get(units, 4))
         self.ms = self.doc.ModelSpace
         t = config.tcvn_cad()
@@ -275,6 +371,10 @@ class ComWriter:
             obj.Rotation = math.radians(float(e["rotation"]))
         if "width_factor" in e:
             obj.ScaleFactor = float(e["width_factor"])
+        al = e.get("align", "trai")
+        if al in ALIGN_COM:
+            obj.Alignment = ALIGN_COM[al]
+            obj.TextAlignmentPoint = self.al.point(e["point"])
         self._props(obj, e)
 
     def mtext(self, e):
@@ -330,6 +430,100 @@ class ComWriter:
         self._props(obj, e)
         return note
 
+    # ------------------------------------------------ entity GĐ3 (COM)
+    def hatch(self, e):
+        P = self.al
+        pat = str(e.get("pattern", "ANSI31")).upper()
+        h = self._call(lambda: self.ms.AddHatch(1 if pat == "SOLID" else 0, pat, False))
+        for i, loop in enumerate(e["boundary"]):
+            flat = [c for p in loop for c in p[:2]]
+            pl = self._call(lambda: self.ms.AddLightWeightPolyline(P.doubles(flat)))
+            pl.Closed = True
+            objs = P.object_array([pl])
+            (h.AppendOuterLoop if i == 0 else h.AppendInnerLoop)(objs)
+            pl.Delete()
+        if pat != "SOLID":
+            h.PatternScale = float(e.get("pattern_scale", hatch_scale(self.scale)))
+            h.PatternAngle = math.radians(float(e.get("pattern_angle", 0)))
+        h.Evaluate()
+        self._props(h, e)
+
+    def spline(self, e):
+        P = self.al
+        pts = [c for p in e["points"] for c in (list(p[:2]) + [0.0])]
+        zero = P.point((0, 0))
+        s = self._call(lambda: self.ms.AddSpline(P.doubles(pts), zero, zero))
+        self._props(s, e)
+
+    def ellipse(self, e):
+        P = self.al
+        el = self._call(lambda: self.ms.AddEllipse(P.point(e["center"]), P.point(e["major_axis"]), float(e["ratio"])))
+        if "start_angle" in e or "end_angle" in e:
+            el.StartAngle = math.radians(float(e.get("start_angle", 0)))
+            el.EndAngle = math.radians(float(e.get("end_angle", 360)))
+        self._props(el, e)
+
+    def _mleader(self, e, content, arrow_type, size, underline):
+        P = self.al
+        pts = [c for p in e["points"] for c in (list(p[:2]) + [0.0])]
+        res = self._call(lambda: self.ms.AddMLeader(P.doubles(pts), 0))
+        ml = res[0] if isinstance(res, tuple) else res
+        ml.TextString = content
+        ml.TextStyleName = self.text_style
+        ml.TextHeight = size
+        ml.ArrowheadSize = self.values["dimasz"] * self.scale
+        if arrow_type == "block":
+            ml.ArrowheadBlock = ARROW_BLOCK
+        else:
+            ml.ArrowheadType = arrow_type
+        ml.LandingGap = self.values["dimgap"] * self.scale
+        ml.DoglegLength = float(e.get("gia", 0.0)) * self.scale
+        if underline:
+            for prop in ("TextLeftAttachmentType", "TextRightAttachmentType"):
+                setattr(ml, prop, 8)            # gạch chân toàn bộ chữ = giá (5 không tác dụng với chữ 1 dòng)
+            ml.LandingGap = 0.0                 # [tồn tại] AutoCAD vẫn vẽ gạch chân cách giá ≈ 1 mm (vạch đôi)
+        self._props(ml, e)
+
+    def mleader(self, e):
+        arrow = {"mui_ten": "block", "cham": 11, "khong": 19}[e.get("dau", "mui_ten")]    # acArrowDotSmall / None
+        self._mleader(e, str(e["text"]), arrow, float(e.get("height", self.text_h)) * self.scale, bool(e.get("gach")))
+
+    def balloon(self, e):
+        arrow = {"cham": 11, "mui_ten": "block"}[e.get("dau", "cham")]
+        self._mleader(e, str(e["number"]), arrow, float(e.get("height", BALLOON_H)) * self.scale, True)
+
+    def _nham_ref(self, name, pt, k, rot, value, e):
+        r = self._call(lambda: self.ms.InsertBlock(self.al.point(pt), name, k, k, k, math.radians(rot)))
+        for att in r.GetAttributes():
+            att.TextString = value
+        self._props(r, e)
+
+    def roughness(self, e):
+        from lib import ky_hieu
+        k = self.text_h * self.scale
+        name = ky_hieu.ensure_nham_com(self.doc, e.get("kieu", "cat_got"), self.text_style, specmod.layer_of(e))
+        self._nham_ref(name, e["point"], k, float(e.get("rotation", 0)), str(e.get("value", "")), e)
+        if e.get("chung"):
+            x, y = e["point"][0], e["point"][1]
+            base = ky_hieu.ensure_nham_com(self.doc, "co_ban", self.text_style, specmod.layer_of(e))
+            gap = 2.6 * k
+            self.text({"text": "(", "point": [x + gap, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+            self._nham_ref(base, (x + gap + 2.4 * k, y), k, 0.0, "", e)
+            self.text({"text": ")", "point": [x + gap + 4.8 * k, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+
+    def gdt(self, e):
+        from lib import ky_hieu
+        P = self.al
+        tol = self._call(lambda: self.ms.AddTolerance(ky_hieu.gdt_content(e["frames"]), P.point(e["point"]),
+                                                      P.point((1, 0))))
+        tol.StyleName = self.dim_style
+        self._props(tol, e)
+        if e.get("leader"):
+            pts = [c for p in e["leader"] for c in (list(p[:2]) + [0.0])]
+            ld = self._call(lambda: self.ms.AddLeader(P.doubles(pts), None, 2))      # acLineWithArrow
+            ld.StyleName = self.dim_style
+            self._props(ld, e)
+
     def khung(self, kh, scale, values):
         from lib import khung
         return khung.insert_com(self.doc, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
@@ -346,11 +540,18 @@ def render(spec, writer, rep):
     if spec["metadata"].get("profile") == "geometry-only":
         omit |= specmod.ANNOTATION_TYPES
     made, skipped = Counter(), Counter()
+    meta = spec["metadata"]
+    scale = float(meta.get("drawing_scale", 1.0))
     for i, e in enumerate(spec["entities"]):
         t = e["type"]
         tag = e.get("id") or f"#{i}"
         if t in omit:
             skipped[t] += 1
+            continue
+        if t == "parts_list":
+            for sub in expand_parts_list(e, meta, scale):
+                getattr(writer, sub["type"])(sub)
+            made[t] += 1
             continue
         if t.endswith("_dimension"):
             note = writer.dimension(e)
@@ -360,14 +561,29 @@ def render(spec, writer, rep):
             getattr(writer, t)(e)
         made[t] += 1
     rep.metrics.update({"da_ve": dict(made), "bo_qua": dict(skipped), "tong_da_ve": sum(made.values())})
-    kh = specmod.khung_of(spec["metadata"])
-    if kh is not None:
+    frames = []
+    for kh in specmod.khung_list(meta):
         from lib import khung
-        vals = khung.values_from_title(spec["metadata"].get("title_block"), kh["mau"])
+        vals = khung.values_from_title(meta.get("title_block"), kh["mau"])
         vals.update({k: str(v) for k, v in (kh.get("thuoc_tinh") or {}).items()})
-        scale = float(spec["metadata"].get("drawing_scale", 1.0))
-        rep.metrics["khung"] = writer.khung(kh, scale, vals)
-        rep.metrics["khung"]["thuoc_tinh"] = vals
+        info = writer.khung(kh, scale, vals)
+        info["thuoc_tinh"] = vals
+        frames.append(info)
+    if frames:
+        rep.metrics["khung"] = frames[0] if len(frames) == 1 else frames
+
+
+def expand_parts_list(e, meta, scale):
+    """parts_list → line/text. vi_tri 'tren_khung_ten' (mặc định): sát trên khung tên của khung đầu tiên."""
+    from lib import bang_ke, khung
+    kh = specmod.khung_of(meta)
+    if e.get("vi_tri", "tren_khung_ten") == "tren_khung_ten" and kh is not None:
+        info = khung.frame_info(kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale)
+    else:
+        x, y = e.get("point", [0.0, 0.0])[:2]          # góc dưới-phải của bảng
+        info = {"khung_ten": [x, y, x, y]}
+    ents, _ = bang_ke.tren_ban_ve(e["rows"], info, scale)
+    return ents
 
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None):

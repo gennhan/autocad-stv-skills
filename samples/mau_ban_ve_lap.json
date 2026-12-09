@@ -1,0 +1,38 @@
+{
+ "schema": "stv.dwg/1.0",
+ "metadata": {
+  "title": "Cụm gá mẫu – thử entity GĐ3 lô 2",
+  "units": "mm",
+  "profile": "thiet-ke",
+  "kho_giay": "A3",
+  "drawing_scale": 1.0,
+  "nguon": "Mẫu tổng hợp, không lấy từ bản vẽ khách hàng",
+  "khung": {"kho": "A3", "mau": "TK", "goc": [0, 0]},
+  "title_block": {"ten": "CỤM GÁ MẪU", "ky_hieu": "STV-MAU.02.00.00.BL", "ty_le": "1:1", "san_pham": "BỘ GÁ THỬ",
+                  "chu_ky": {"Thiết kế": "Nguyễn Văn A", "Kiểm tra": "Trần Văn B"}}
+ },
+ "entities": [
+  {"id": "de", "type": "rectangle", "x": 60, "y": 150, "width": 120, "height": 20},
+  {"id": "tru", "type": "rectangle", "x": 100, "y": 170, "width": 40, "height": 60},
+  {"id": "mc_de", "type": "hatch", "boundary": [[[60, 150], [100, 150], [100, 170], [60, 170]]], "pattern": "ANSI31"},
+  {"id": "mc_de2", "type": "hatch", "boundary": [[[140, 150], [180, 150], [180, 170], [140, 170]]], "pattern": "ANSI31"},
+  {"id": "mc_tru", "type": "hatch", "boundary": [[[100, 150], [140, 150], [140, 230], [100, 230]]], "pattern": "ANSI31", "pattern_angle": 90},
+  {"id": "truc", "type": "line", "start": [120, 140], "end": [120, 240], "layer": "Duong tam"},
+  {"id": "cam", "type": "spline", "points": [[220, 160], [240, 190], [265, 175], [290, 210]]},
+  {"id": "elip", "type": "ellipse", "center": [330, 190], "major_axis": [25, 0], "ratio": 0.5},
+  {"id": "kt_cao", "type": "linear_dimension", "p1": [180, 150], "p2": [180, 170], "dimline": [195, 160], "angle": 90, "text": "20"},
+  {"id": "kt_rong", "type": "linear_dimension", "p1": [60, 150], "p2": [180, 150], "dimline": [120, 135], "text": "120"},
+  {"id": "vt1", "type": "balloon", "number": "1", "points": [[75, 160], [55, 200], [45, 200]]},
+  {"id": "vt2", "type": "balloon", "number": "2", "points": [[115, 210], [70, 245], [60, 245]]},
+  {"id": "gc", "type": "mleader", "text": "Mặt A mạ kẽm", "points": [[140, 200], [165, 225], [175, 225]], "gach": true},
+  {"id": "nham1", "type": "roughness", "point": [130, 230], "value": "3,2", "kieu": "cat_got"},
+  {"id": "nham_chung", "type": "roughness", "point": [370, 270], "value": "6,3", "kieu": "cat_got", "chung": true},
+  {"id": "dshh", "type": "gdt", "point": [200, 240], "frames": [{"dac_trung": "song_song", "dung_sai": "0,05", "chuan": ["A"]}],
+   "leader": [[140, 225], [150, 243], [200, 243]]},
+  {"id": "bk", "type": "parts_list", "rows": [
+    {"vi_tri": "1", "ky_hieu": "STV-MAU.02.00.01", "ten": "Đế gá", "so_luong": "1", "vat_lieu": "Thép C45"},
+    {"vi_tri": "2", "ky_hieu": "STV-MAU.02.00.02", "ten": "Trụ đỡ", "so_luong": "1", "vat_lieu": "Thép CT3"},
+    {"vi_tri": "3", "ten": "Bu lông M10×40 ISO 4017-8.8", "so_luong": "4", "ghi_chu": "Tiêu chuẩn"}
+  ]}
+ ]
+}

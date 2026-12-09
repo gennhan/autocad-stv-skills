@@ -39,8 +39,16 @@ def text_font():
             Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"]
     for f in ts.get("font_uu_tien", []):
         if any((d / f["font_file"]).is_file() for d in dirs):
-            return dict(f)
-    return {"font_file": ts["font_file"], "typeface": ts["typeface"]}
+            return {"nghieng": bool(ts.get("nghieng"))} | dict(f)
+    return {"font_file": ts["font_file"], "typeface": ts["typeface"], "nghieng": bool(ts.get("nghieng"))}
+
+
+def apply_font_dxf(style):
+    """Kiểu chữ TCVN (ezdxf): file font + dữ liệu font mở rộng (họ font, nghiêng) để AutoCAD nhận đúng Arial Italic."""
+    f = text_font()
+    style.dxf.font = f["font_file"]
+    style.dxf.bigfont = ""
+    style.set_extended_font_data(family=f["typeface"], italic=f["nghieng"], bold=False)
 
 
 def arrow_points():
@@ -83,11 +91,10 @@ def setup_dxf(doc, group, extra_layers=(), scale=1.0, force=False):
         doc.layers.add(name, color=color, linetype=ltype, lineweight=lweight).dxf.plot = 1 if plot else 0
     ts = t["text_style"]
     if ts["ten"] not in doc.styles:
-        doc.styles.add(ts["ten"], font=text_font()["font_file"])
+        apply_font_dxf(doc.styles.add(ts["ten"], font=text_font()["font_file"]))
     elif force:
         st = doc.styles.get(ts["ten"])
-        st.dxf.font = text_font()["font_file"]
-        st.dxf.bigfont = ""
+        apply_font_dxf(st)
         st.dxf.height = 0.0
     ds = t["dim_style"]
     if ds["mui_ten_block"] not in doc.blocks:
@@ -150,7 +157,8 @@ def setup_com(doc, group, extra_layers=(), scale=1.0):
         lay.Plottable = plot
     ts = t["text_style"]
     st = com_retry(lambda: doc.TextStyles.Add(ts["ten"]))
-    st.SetFont(text_font()["typeface"], False, False, 0, 34)
+    f = text_font()
+    st.SetFont(f["typeface"], False, f["nghieng"], 0, 34)       # (typeface, đậm, nghiêng, charset, pitch)
     ds = t["dim_style"]
     try:
         com_retry(lambda: doc.Blocks.Item(ds["mui_ten_block"]))

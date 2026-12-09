@@ -12,7 +12,7 @@ Mọi luồng đều tạo một **spec** (bản đặc tả JSON `stv.dwg/1.0`)
 | **W3** – rà soát, sửa DWG cũ theo TCVN | `tcvn_audit.py`, `tcvn_fix.py` | Chữ TCVN3 → Unicode, layer, dimstyle, dọn dẹp; luôn ghi ra file mới |
 | **W4** – vẽ từ mô tả/spec | `draw_spec.py` | Hình học, kích thước, hatch, mleader, số vị trí, nhám, GD&T, khung tên mẫu |
 | Tờ bảng kê A4 | `tao_bang_ke.py` | Từ CSV/JSON |
-| Template `.dwt` TCVN | `tcvn_setup.py` | Layer, nét, kiểu chữ Arial, dimstyle (mũi tên 30°, dấu phẩy), có thể kèm khung |
+| Template `.dwt` TCVN | `tcvn_setup.py` | Layer, nét, kiểu chữ Arial nghiêng, dimstyle (mũi tên 30°, dấu phẩy), có thể kèm khung |
 | In PDF theo khung | `stvplot_run.py` | Gọi STVPlot (`STVPLOT-AUTO`), bookmark theo ký hiệu |
 | Kiểm cấu trúc DWG | `inspect_dwg.py` | Chỉ đọc |
 

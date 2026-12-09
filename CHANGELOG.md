@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## Chữ Arial nghiêng – 09/12/2026 (yêu cầu người dùng, gộp vào 1.1.0)
+- Kiểu chữ TCVN đổi sang **Arial nghiêng** (`ariali.ttf`, `data/tcvn_cad.json` → `text_style.nghieng`); không dùng chữ đứng. ezdxf: file font + dữ liệu font mở rộng (họ Arial, cờ nghiêng); COM: `SetFont(…, Italic=True)`. Đã kiểm trên AutoCAD 2027 cả hai backend: `GetFont` trả Arial, nghiêng.
+- `inspect_dwg` và `tcvn_audit` thêm mục `chu_nghieng` (cảnh báo khi kiểu chữ đứng); `tcvn_fix` đặt lại kiểu TCVN thành nghiêng. Đo bề rộng chữ (co chữ vừa ô khung tên) theo metric `ariali.ttf`.
+- `acad_link.ComSession.open`: chờ khi `Documents` còn là `<unknown>` ngay sau khởi động (lỗi `<unknown>.Item` lúc chuyển DXF → DWG).
+
 ## 1.1.0-loA – 09/12/2026 (GĐ7 lô A: W5 DWG nguồn)
 Kế thừa luồng "Source DWG" của repo tham khảo (NOTICE.md), viết lại trên lõi chung.
 - `lib/dwg_profile.py` + `scripts/dwg_profile.py`: hồ sơ bản vẽ (JSON + Markdown làm prompt riêng): định danh, entity theo từng không gian và loại (kích thước tách theo kiểu), layer, block, kiểu chữ/dimstyle (đang dùng hay không, tính theo block thực sự được chèn), kích thước, chữ, bao hình (toàn bộ và phần hình học), khung + khung tên, phân loại, rủi ro.

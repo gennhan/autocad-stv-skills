@@ -330,6 +330,9 @@ def audit(doc, name="ban_ve", group=None):
     font_rows = {s.dxf.name: _style_font(doc, s.dxf.name) for s in doc.styles}
     shx_bad = [s for s in styles_used if _is_non_unicode_shx(font_rows.get(s, ""))]
     rep.check("chu_font", not shx_bad, f"kiểu chữ dùng font SHX không Unicode: {shx_bad}", "canh_bao")
+    if tc["text_style"].get("nghieng"):
+        upright = [s for s in styles_used if s in doc.styles and not style_italic(doc.styles.get(s))]
+        rep.check("chu_nghieng", not upright, f"kiểu chữ đứng (cấu hình yêu cầu chữ nghiêng): {upright}", "canh_bao")
     rep.check("chu_tcvn3", not f["tcvn3_text"], f"{len(f['tcvn3_text'])} chữ mã TCVN3 (cần chuyển Unicode)",
               "canh_bao")
     rep.check("chu_rong", not f["empty_text"], f"{len(f['empty_text'])} chữ rỗng", "canh_bao")
@@ -412,6 +415,24 @@ def _has_override(e):
     return (e.dxf.get("color", 256) not in (256, 0)
             or str(e.dxf.get("linetype", "BYLAYER")).upper() not in ("BYLAYER", "BYBLOCK")
             or e.dxf.get("lineweight", -1) not in (-1, -2))
+
+
+ITALIC_TTF = {"ariali", "arialbi", "timesi", "timesbi", "calibrii", "calibriz", "verdanai", "verdanaz", "segoeuii",
+              "couri", "courbi", "tahomai"}
+
+
+def style_italic(st):
+    """Kiểu chữ nghiêng: dữ liệu font mở rộng có cờ nghiêng, file font nghiêng (ariali.ttf, …Italic), hoặc góc
+    nghiêng ≠ 0."""
+    try:
+        if st.has_extended_font_data() and st.get_extended_font_data()[1]:
+            return True
+    except Exception:
+        pass
+    stem = (st.dxf.get("font", "") or "").lower().rsplit(".", 1)[0]
+    if abs(float(st.dxf.get("oblique", 0) or 0)) > 1e-6:
+        return True
+    return stem in ITALIC_TTF or "italic" in stem or "oblique" in stem
 
 
 def _style_font(doc, style):

@@ -207,8 +207,7 @@ class ComSession:
         """Mở bản vẽ; một số bản AutoCAD trả proxy thay vì document → tìm lại theo FullName."""
         full = str(Path(path).resolve())
         same = lambda d: os.path.normcase(com_attr(d, "FullName")) == os.path.normcase(full)  # noqa: E731
-        for i in range(com_attr(com_attr(self.acad, "Documents"), "Count")):
-            d = com_retry(lambda i=i: self.acad.Documents.Item(i))
+        for d in self._documents():
             if same(d):
                 return d
         res = com_retry(lambda: self.acad.Documents.Open(full, read_only))
@@ -223,6 +222,19 @@ class ComSession:
             raise AcadError(f"Mở {full} nhưng tài liệu hiện hành là {com_attr(doc, 'FullName')}")
         self._opened.append(doc)
         return doc
+
+    def _documents(self, timeout=30.0):
+        """Các tài liệu đang mở. Ngay sau khi khởi động (trang Start) Documents có lúc là '<unknown>' không có
+        Item/Count → chờ và lấy lại."""
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                docs = com_retry(lambda: self.acad.Documents)
+                return [com_retry(lambda i=i: docs.Item(i)) for i in range(com_attr(docs, "Count"))]
+            except AttributeError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(1.0)
 
     def save_as(self, doc, path, fmt=None):
         """Lưu DWG/DXF/DWT bản 2018 theo đuôi file."""

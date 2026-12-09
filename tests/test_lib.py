@@ -197,3 +197,18 @@ def test_acad_version_from_config():
     assert info["progid"] == "AutoCAD.Application.26"
     with pytest.raises(KeyError):
         config.acad_version("1999")
+
+
+def test_kieu_chu_tcvn_nghieng():
+    """Yêu cầu người dùng 09/12/2026: chữ Arial nghiêng, không dùng chữ đứng."""
+    import ezdxf
+    from lib import tcvn_audit, tcvn_setup
+    f = tcvn_setup.text_font()
+    assert f["typeface"] == "Arial" and f["nghieng"] and f["font_file"] == "ariali.ttf"
+    doc = ezdxf.new("R2018", setup=False)
+    tcvn_setup.setup_dxf(doc, "0.5")
+    st = doc.styles.get("TCVN")
+    assert st.dxf.font == "ariali.ttf" and st.get_extended_font_data() == ("Arial", True, False)
+    assert tcvn_audit.style_italic(st)
+    up = doc.styles.add("DUNG", font="arial.ttf")
+    assert not tcvn_audit.style_italic(up)

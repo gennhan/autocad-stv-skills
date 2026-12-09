@@ -43,13 +43,14 @@
     "roughness": "Kich thuoc", "gdt": "Kich thuoc", "parts_list": "Chu"
   },
   "text_style": {
-    "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Font Arial theo yêu cầu người dùng (09/12/2026). TCVN 7284 có trên máy nhưng không dùng; ISOCPEUR không có chữ có dấu.",
+    "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Font Arial theo yêu cầu người dùng (09/12/2026), kiểu **nghiêng** (Arial Italic, ariali.ttf), không dùng chữ đứng – yêu cầu người dùng 09/12/2026 (TCVN 7284 cho phép chữ nghiêng). TCVN 7284 có trên máy nhưng không dùng; ISOCPEUR không có chữ có dấu.",
     "ten": "TCVN",
     "font_uu_tien": [
-      {"font_file": "arial.ttf", "typeface": "Arial"}
+      {"font_file": "ariali.ttf", "typeface": "Arial", "nghieng": true}
     ],
-    "font_file": "arial.ttf",
+    "font_file": "ariali.ttf",
     "typeface": "Arial",
+    "nghieng": true,
     "kho_chu_mac_dinh": 3.5,
     "day_kho_chu": [1.8, 2.5, 3.5, 5, 7, 10, 14, 20]
   },

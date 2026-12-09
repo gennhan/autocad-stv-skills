@@ -25,10 +25,11 @@ def collect(doc):
     for i in range(doc.TextStyles.Count):
         s = doc.TextStyles.Item(i)
         try:
-            face = s.GetFont()[0]
+            fnt = s.GetFont()        # (typeface, đậm, nghiêng, charset, pitch)
+            face, italic = fnt[0], bool(fnt[2])
         except Exception:
-            face = ""
-        styles[s.Name] = {"font_file": s.fontFile, "typeface": face}
+            face, italic = "", False
+        styles[s.Name] = {"font_file": s.fontFile, "typeface": face, "nghieng": italic or abs(s.ObliqueAngle) > 1e-9}
     dimstyles = [doc.DimStyles.Item(i).Name for i in range(doc.DimStyles.Count)]
     by_type, by_layer, dims = Counter(), Counter(), []
     ms = doc.ModelSpace
@@ -81,6 +82,8 @@ def compare(info, group, rep):
         rep.check(k, abs(float(sv[k.upper()]) - v[k]) < 1e-6, f"{k.upper()} = {sv[k.upper()]} (cần {v[k]})", "canh_bao")
     ts = info["text_styles"].get(t["text_style"]["ten"])
     rep.check("text_style", bool(ts), f"{t['text_style']['ten']}: {ts}", "canh_bao")
+    if ts and t["text_style"].get("nghieng"):
+        rep.check("chu_nghieng", ts["nghieng"], f"kiểu chữ {t['text_style']['ten']} đang đứng (cần nghiêng)", "canh_bao")
     over = [d for d in info["dimensions"] if d["override"] and "<>" not in d["override"]]
     rep.check("kich_thuoc_override", not over, f"{len(over)} kích thước ghi đè chữ (mất trị số đo)", "canh_bao")
 

@@ -65,6 +65,18 @@ def com_retry(action, timeout=30.0, delay=0.3):
             time.sleep(delay)
 
 
+def com_attr(obj, name, tries=20, delay=0.3):
+    """Đọc thuộc tính COM. AutoCAD bận (vừa khởi động, vừa Update hàng loạt) thì GetIDsOfNames thất bại và
+    win32com báo AttributeError thay vì lỗi bận → thử lại; tên sai thật thì vẫn lỗi sau `tries` lần."""
+    for i in range(tries):
+        try:
+            return com_retry(lambda: getattr(obj, name))
+        except AttributeError:
+            if i == tries - 1:
+                raise
+            time.sleep(delay)
+
+
 def point(p):
     pythoncom, _, client = _com()
     v = [float(c) for c in p] + [0.0] * (3 - len(p))
@@ -177,20 +189,21 @@ class ComSession:
     def open(self, path, read_only=False):
         """Mở bản vẽ; một số bản AutoCAD trả proxy thay vì document → tìm lại theo FullName."""
         full = str(Path(path).resolve())
+        same = lambda d: os.path.normcase(com_attr(d, "FullName")) == os.path.normcase(full)  # noqa: E731
         for i in range(com_retry(lambda: self.acad.Documents.Count)):
             d = com_retry(lambda i=i: self.acad.Documents.Item(i))
-            if os.path.normcase(d.FullName) == os.path.normcase(full):
+            if same(d):
                 return d
         res = com_retry(lambda: self.acad.Documents.Open(full, read_only))
         doc = res
         try:
-            res.ModelSpace
+            com_attr(res, "ModelSpace", tries=3)
         except Exception:
             doc = None
-        if doc is None or os.path.normcase(doc.FullName) != os.path.normcase(full):
+        if doc is None or not same(doc):
             doc = com_retry(lambda: self.acad.ActiveDocument)
-        if os.path.normcase(doc.FullName) != os.path.normcase(full):
-            raise AcadError(f"Mở {full} nhưng tài liệu hiện hành là {doc.FullName}")
+        if not same(doc):
+            raise AcadError(f"Mở {full} nhưng tài liệu hiện hành là {com_attr(doc, 'FullName')}")
         self._opened.append(doc)
         return doc
 

@@ -10,7 +10,9 @@ https://github.com/pengxiaoan/autocad-dwg-redraw-skill (commit `ed182ec`). Repo 
 Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-stv-skill` (chỉ đọc).
 
 ## pdfparse và tcvn3 (dự án XCH37 của người dùng)
-`D:\Claude\BV XCH37\0.3D\_Quan ly\scripts\`. `scripts/lib/tcvn3.py` chuyển từ `tcvn3.py` của dự án này và sửa lỗi nhận tên font subset dạng `ABCDEF+.VnArial`. GĐ2 sẽ đưa pdfparse vào skill.
+`D:\Claude\BV XCH37\0.3D\_Quan ly\scripts\`. `scripts/lib/tcvn3.py` chuyển từ `tcvn3.py` của dự án này và sửa lỗi nhận tên font subset dạng `ABCDEF+.VnArial`.
+
+`scripts/pdf/` (GĐ2): `geom.py`, `classify.py`, `text.py`, `dims.py`, `views.py` là bản port nguyên văn từ `pdfparse/` (bản 09/12/2026). Chỗ sửa đánh dấu `[STV]` và ghi trong CHANGELOG. `analyze.py` viết lại từ `pdfparse/extract.py`, bỏ phụ thuộc thư mục dự án. `common.py`, `title_block.py`, `to_spec.py`, `verify.py` là mã mới.
 
 ## STV Mechanical Standard
 https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submodule `standards/` (tag v1.1.0). Đây là nguồn của mọi trị số tiêu chuẩn.

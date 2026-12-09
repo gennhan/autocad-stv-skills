@@ -29,11 +29,13 @@ Mã: `scripts/lib/acad_link.py`. Cấu hình: `config/site.local.json` (không c
 | Hiện tượng | Nguyên nhân | Xử lý |
 |---|---|---|
 | Phiên AutoCAD riêng còn sống sau khi script xong (trang Start) | `Quit` bị từ chối lúc AutoCAD đang đóng tài liệu, lỗi bị nuốt | `com_retry(Quit)`, chờ PID thoát, taskkill theo PID (đã sửa ở GĐ1) |
-| `Object is not open for write` khi đọc `Measurement` | DWG chuyển từ DXF (ezdxf), mở chỉ đọc: AutoCAD cần quyền ghi để tính lại trị số đo | `inspect_dwg` ghi `measurement = null` |
+| `Object is not open for write` khi đọc `Measurement` | Kích thước nhập từ DXF (ezdxf) chưa được AutoCAD tính lại | Mở ghi được, gọi `dim.Update()` rồi đọc (`inspect_dwg`, `pdf/verify.check_dwg`). Mở chỉ đọc thì vẫn lỗi → `measurement = null` |
 | Biến kích thước hiện hành lệch style TCVN sau DXF→DWG | `$DIMSTYLE` trong header không kéo theo `$DIMTXT`… | `setup_dxf` ghi đủ các biến `$DIM*` vào header |
 | `Documents.Open` trả proxy thay vì document (bản gốc ghi nhận) | Đặc điểm một số bản AutoCAD | `open()` tìm lại theo `FullName`, rồi dùng `ActiveDocument` |
 | Trang Start làm `Documents` chưa đọc được | AutoCAD chưa sẵn sàng | `_wait_ready()` chờ `IsQuiescent`, tối đa 180 s |
 | `Documents.Add` báo `<unknown>.Add` hoặc trả proxy `Add` | Vừa đóng hết bản vẽ, AutoCAD về trang Start | `new_document()` chờ, lấy lại collection, rồi dùng `ActiveDocument` |
+| Kiểm chữ số kích thước ra gấp đôi/gấp k lần | `Dimension.Measurement` (COM) **đã nhân DIMLFAC**; `ezdxf get_measurement()` thì chưa | Chữ hiển thị = làm tròn `Measurement` theo `RoundDistance`, `PrimaryUnitsPrecision`; không nhân thêm `LinearScaleFactor` |
+| `AttributeError: Item.ObjectName` / `Item.FullName` khi AutoCAD vừa khởi động hoặc vừa `Update()` hàng loạt | AutoCAD bận, `GetIDsOfNames` thất bại, win32com đổi thành AttributeError (không phải lỗi bận) | `acad_link.com_attr()` thử lại tối đa 20 lần × 0,3 s |
 | `SetVariable` báo "Error setting system variable" với số nguyên | Một số biến (ví dụ PDFIMPORTMODE) không nhận VT_I4 | `set_var()` gửi số nguyên kiểu VT_I2 |
 | `SendCommand` treo | Gửi lệnh nhiều bước thành nhiều lần gọi | Gửi cả chuỗi lệnh kèm các câu trả lời trong **một** lần `SendCommand`, rồi chờ `CMDACTIVE = 0` |
 | Hộp thoại chặn COM (ví dụ "Import PDF File – No Objects Imported") | Lệnh mở hộp thoại cảnh báo | Thiết lập đúng biến trước khi gọi lệnh; đặt timeout cho script. Nếu treo thì taskkill đúng PID của phiên riêng |

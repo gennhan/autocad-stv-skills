@@ -16,7 +16,8 @@ PROFILES = ("thiet-ke", "strict-dimensioned", "general", "hybrid", "visual-trace
 EVIDENCE = ("known", "scaled", "inferred", "unreadable")
 CAL_METHODS = ("dimension-anchor", "affine", "homography", "sheet-scale", "vector-pdf", "visual-only")
 ANNOTATION_TYPES = {"text", "mtext", "linear_dimension", "aligned_dimension", "radial_dimension",
-                    "diameter_dimension"}
+                    "diameter_dimension", "angular_dimension"}
+DIM_SUPPRESS = ("ext1", "ext2", "dim1", "dim2")
 
 # Trường bắt buộc theo loại entity (tọa độ CAD, góc theo độ)
 ENTITY_FIELDS = {
@@ -32,8 +33,9 @@ ENTITY_FIELDS = {
     "aligned_dimension": ("p1", "p2", "dimline"),
     "radial_dimension": ("center", "chord"),
     "diameter_dimension": ("center", "chord"),
+    "angular_dimension": ("center", "p1", "p2", "dimline"),
 }
-POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord")
+POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord", "text_point")
 POSITIVE_FIELDS = ("radius", "height", "width", "size")
 
 
@@ -165,6 +167,9 @@ def validate(spec, profile=None, spec_path=None):
     rep.check("units", units in UNITS, f"units = {units!r}")
     if profile in ("strict-dimensioned", "thiet-ke"):
         rep.check("units_vat_ly", units != "unitless", "profile cần đơn vị vật lý", "chan")
+    if "drawing_scale" in meta:
+        rep.check("drawing_scale", finite(meta["drawing_scale"]) and float(meta["drawing_scale"]) > 0,
+                  f"drawing_scale = {meta['drawing_scale']!r} (hệ số mm thật / mm giấy, > 0)")
 
     entities = spec.get("entities", [])
     rep.check("co_entity", bool(entities), "spec không có entity nào")
@@ -205,6 +210,15 @@ def validate(spec, profile=None, spec_path=None):
                 nonpos.append("width/height = 0")
         if nonpos:
             rep.check(f"duong:{tag}", False, f"trị số phải dương: {nonpos}")
+        if t.endswith("_dimension"):
+            if "measure_factor" in e and not (finite(e["measure_factor"]) and float(e["measure_factor"]) > 0):
+                rep.check(f"measure_factor:{tag}", False, "measure_factor phải > 0")
+            sup = e.get("suppress", [])
+            if not (isinstance(sup, list) and set(sup) <= set(DIM_SUPPRESS)):
+                rep.check(f"suppress:{tag}", False, f"suppress chỉ gồm {DIM_SUPPRESS}")
+            tl = e.get("tolerance")
+            if tl is not None and not (isinstance(tl, dict) and all(finite(tl.get(k, 0)) for k in ("upper", "lower"))):
+                rep.check(f"tolerance:{tag}", False, "tolerance = {upper, lower} (số)")
         ev = e.get("evidence_level")
         if ev is not None and ev not in EVIDENCE:
             rep.check(f"bang_chung:{tag}", False, f"evidence_level = {ev!r}")
@@ -225,8 +239,13 @@ def validate(spec, profile=None, spec_path=None):
     for c in spec.get("calibration", []):
         tag = c.get("id", "?")
         sp, cp = c.get("source_points", []), c.get("cad_points", [])
-        rep.check(f"hieu_chuan:{tag}", len(sp) == len(cp) and len(sp) >= 2,
-                  f"{len(sp)} điểm nguồn / {len(cp)} điểm CAD (cần bằng nhau, ≥ 2)")
+        if c.get("method") in ("vector-pdf", "sheet-scale") and not sp and not cp:
+            # tỷ lệ tờ/khung tên: một hệ số, không cần cặp điểm
+            rep.check(f"hieu_chuan:{tag}", finite(c.get("value")) and float(c["value"]) > 0,
+                      f"value = {c.get('value')!r} (hệ số tỷ lệ > 0)")
+        else:
+            rep.check(f"hieu_chuan:{tag}", len(sp) == len(cp) and len(sp) >= 2,
+                      f"{len(sp)} điểm nguồn / {len(cp)} điểm CAD (cần bằng nhau, ≥ 2)")
         if c.get("method") not in CAL_METHODS:
             rep.check(f"hieu_chuan_pp:{tag}", False, f"method = {c.get('method')!r}")
     if profile == "strict-dimensioned":

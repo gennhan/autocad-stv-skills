@@ -27,6 +27,12 @@ def tcvn_cad():
     return _read_json(DATA_DIR / "tcvn_cad.json")
 
 
+@lru_cache(maxsize=None)
+def load_data(name):
+    """data/<name> (JSON), ví dụ 'pdf_w1.json'."""
+    return _read_json(DATA_DIR / name)
+
+
 def expand(path):
     return os.path.expandvars(os.path.expanduser(path or ""))
 

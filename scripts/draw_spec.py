@@ -26,16 +26,26 @@ AUTO_PREFIX = {"diameter_dimension": "Ø", "radial_dimension": "R"}
 
 
 def dim_text(e, measured):
-    """Chữ kích thước giữ trị số đo '<>' khi chữ trong spec trùng trị số đo (tiền tố như 'Ø', '2×Ø' giữ lại:
-    'Ø<>'); khác thì override nguyên văn và báo."""
+    """Chữ kích thước giữ trị số đo '<>' khi số trong chữ trùng trị số đo; tiền tố/hậu tố giữ lại ('Ø<>',
+    '2×Ø<>', 'M<>x1,5', '(<>)'). Cấp chính xác (fit) nối sau '<>'. Số khác hình thì override nguyên văn và báo."""
     txt = e.get("text")
+    fit = e.get("fit", "")
     if not txt:
-        return "<>", None
+        return ("<>" + fit) if fit else "<>", None
     tol = float(e.get("text_tolerance", 0.01))
-    m = re.fullmatch(r"\s*(\S*?)\s*(-?\d+(?:[.,]\d+)?)\s*", str(txt))
-    if m and abs(float(m.group(2).replace(",", ".")) - measured) <= tol:
-        prefix = m.group(1)
-        return ("<>" if prefix in ("", AUTO_PREFIX.get(e["type"])) else prefix + "<>"), None
+    s = str(txt)
+    if fit and s.replace(" ", "").endswith(fit):
+        s = s.replace(" ", "")[:-len(fit)]
+    # số đầu tiên trùng trị số đo là số chính; phần trước/sau giữ nguyên (2×Ø10, M10x1,5)
+    m = next((m for m in re.finditer(r"\d+(?:[.,]\d+)?", s)
+              if abs(float(m.group().replace(",", ".")) - measured) <= tol), None)
+    if m:
+        prefix, suffix = s[:m.start()].strip(), s[m.end():].strip()
+        if e["type"] == "angular_dimension":
+            suffix = suffix.lstrip("°º")
+        if prefix == AUTO_PREFIX.get(e["type"]):
+            prefix = ""
+        return prefix + "<>" + suffix + fit, None
     return str(txt), f"chữ '{txt}' khác trị số đo {measured:.4g} → override"
 
 
@@ -46,25 +56,73 @@ def _dist_to_line(p, a, b):
     return ((bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax)) / L
 
 
+def angle_ccw(c, a, b):
+    """Góc (độ) quay ngược chiều kim đồng hồ từ tia c→a tới tia c→b, trong [0, 360)."""
+    a0 = math.atan2(a[1] - c[1], a[0] - c[0])
+    a1 = math.atan2(b[1] - c[1], b[0] - c[0])
+    return math.degrees(a1 - a0) % 360
+
+
 def _measure(e):
+    """Trị số AutoCAD sẽ ghi: độ dài model × measure_factor (DIMLFAC); góc theo độ."""
     t = e["type"]
+    if t == "angular_dimension":
+        return angle_ccw(e["center"], e["p1"], e["p2"])
+    f = float(e.get("measure_factor", 1.0))
     if t == "linear_dimension":
         ang = math.radians(float(e.get("angle", 0)))
         dx, dy = e["p2"][0] - e["p1"][0], e["p2"][1] - e["p1"][1]
-        return abs(dx * math.cos(ang) + dy * math.sin(ang))
+        return abs(dx * math.cos(ang) + dy * math.sin(ang)) * f
     if t == "aligned_dimension":
-        return math.dist(e["p1"][:2], e["p2"][:2])
+        return math.dist(e["p1"][:2], e["p2"][:2]) * f
     r = math.dist(e["center"][:2], e["chord"][:2])
-    return r if t == "radial_dimension" else 2 * r
+    return (r if t == "radial_dimension" else 2 * r) * f
+
+
+def display_value(e):
+    """Trị số AutoCAD hiển thị: đo × DIMLFAC, làm tròn theo round_to (DIMRND) / decimals (DIMDEC)."""
+    v = _measure(e)
+    r = e.get("round_to")
+    if r:
+        v = round(v / float(r)) * float(r)
+    if "decimals" in e:
+        v = round(v, int(e["decimals"]))
+    return v
+
+
+SUPPRESS_VARS = {"ext1": ("dimse1", "ExtLine1Suppress"), "ext2": ("dimse2", "ExtLine2Suppress"),
+                 "dim1": ("dimsd1", "DimLine1Suppress"), "dim2": ("dimsd2", "DimLine2Suppress")}
+
+
+def dim_overrides(e):
+    """Biến kích thước riêng của entity (tên DXF): DIMLFAC, ẩn đường gióng/đường kích thước, dung sai."""
+    o = {}
+    if "measure_factor" in e:
+        o["dimlfac"] = float(e["measure_factor"])
+    for k in e.get("suppress", []):
+        o[SUPPRESS_VARS[k][0]] = 1
+    tl = e.get("tolerance")
+    if tl:
+        up, lo = float(tl.get("upper", 0)), float(tl.get("lower", 0))
+        o.update({"dimtol": 1, "dimtp": up, "dimtm": -lo, "dimtfac": 0.7, "dimtdec": 3, "dimtzin": 8})
+    if e.get("round_to"):
+        o["dimrnd"] = float(e["round_to"])
+    if "decimals" in e:
+        # số chữ số thập phân đúng như số ghi ('8,50' giữ số 0 cuối) → không bỏ số 0
+        if e["type"] == "angular_dimension":
+            o.update({"dimadec": int(e["decimals"]), "dimazin": 0})
+        else:
+            o.update({"dimdec": int(e["decimals"]), "dimzin": 0})
+    return o
 
 
 # ---------------------------------------------------------------- writer ezdxf
 
 class DxfWriter:
-    def __init__(self, units, group, extra_layers):
+    def __init__(self, units, group, extra_layers, scale=1.0):
         import ezdxf
         self.doc = ezdxf.new("R2018", setup=False)
-        self.values = tcvn_setup.setup_dxf(self.doc, group, extra_layers)
+        self.values = tcvn_setup.setup_dxf(self.doc, group, extra_layers, scale)
         self.doc.header["$INSUNITS"] = specmod.UNITS.get(units, 4)
         self.msp = self.doc.modelspace()
         t = config.tcvn_cad()
@@ -113,21 +171,25 @@ class DxfWriter:
 
     def dimension(self, e):
         t = e["type"]
-        text, note = dim_text(e, _measure(e))
+        text, note = dim_text(e, display_value(e))
         a = self._attr(e)
+        kw = {"text": text, "dimstyle": self.dim_style, "override": dim_overrides(e), "dxfattribs": a}
+        loc = e["text_point"][:2] if "text_point" in e else None
         if t == "linear_dimension":
-            d = self.msp.add_linear_dim(base=e["dimline"][:2], p1=e["p1"][:2], p2=e["p2"][:2], text=text,
-                                        angle=float(e.get("angle", 0)), dimstyle=self.dim_style, dxfattribs=a)
+            d = self.msp.add_linear_dim(base=e["dimline"][:2], p1=e["p1"][:2], p2=e["p2"][:2], location=loc,
+                                        angle=float(e.get("angle", 0)), **kw)
         elif t == "aligned_dimension":
             dist = _dist_to_line(e["dimline"], e["p1"], e["p2"])
-            d = self.msp.add_aligned_dim(p1=e["p1"][:2], p2=e["p2"][:2], distance=dist, text=text,
-                                         dimstyle=self.dim_style, dxfattribs=a)
+            d = self.msp.add_aligned_dim(p1=e["p1"][:2], p2=e["p2"][:2], distance=dist, **kw)
         elif t == "radial_dimension":
-            d = self.msp.add_radius_dim(center=e["center"][:2], mpoint=e["chord"][:2], text=text,
-                                        dimstyle=self.dim_style, dxfattribs=a)
+            d = self.msp.add_radius_dim(center=e["center"][:2], mpoint=e["chord"][:2], **kw)
+        elif t == "diameter_dimension":
+            d = self.msp.add_diameter_dim(center=e["center"][:2], mpoint=e["chord"][:2], **kw)
         else:
-            d = self.msp.add_diameter_dim(center=e["center"][:2], mpoint=e["chord"][:2], text=text,
-                                          dimstyle=self.dim_style, dxfattribs=a)
+            d = self.msp.add_angular_dim_3p(base=e["dimline"][:2], center=e["center"][:2], p1=e["p1"][:2],
+                                            p2=e["p2"][:2], location=loc, **kw)
+        if loc is not None and t in ("radial_dimension", "diameter_dimension"):
+            d.user_location_override(loc)
         d.render()
         return note
 
@@ -148,12 +210,12 @@ def center_mark_lines(e):
 # ---------------------------------------------------------------- writer AutoCAD COM
 
 class ComWriter:
-    def __init__(self, session, units, group, extra_layers):
+    def __init__(self, session, units, group, extra_layers, scale=1.0):
         from lib import acad_link
         self.al = acad_link
         self.session = session
         self.doc = session.new_document()
-        self.values, self.warnings = tcvn_setup.setup_com(self.doc, group, extra_layers)
+        self.values, self.warnings = tcvn_setup.setup_com(self.doc, group, extra_layers, scale)
         acad_link.set_var(self.doc, "INSUNITS", specmod.UNITS.get(units, 4))
         self.ms = self.doc.ModelSpace
         t = config.tcvn_cad()
@@ -219,7 +281,7 @@ class ComWriter:
     def dimension(self, e):
         P = self.al.point
         t = e["type"]
-        text, note = dim_text(e, _measure(e))
+        text, note = dim_text(e, display_value(e))
         if t == "linear_dimension":
             obj = self._call(lambda: self.ms.AddDimRotated(P(e["p1"]), P(e["p2"]), P(e["dimline"]),
                                                            math.radians(float(e.get("angle", 0)))))
@@ -228,12 +290,36 @@ class ComWriter:
         elif t == "radial_dimension":
             obj = self._call(lambda: self.ms.AddDimRadial(P(e["center"]), P(e["chord"]),
                                                           float(e.get("leader", 0))))
-        else:
+        elif t == "diameter_dimension":
             cx, cy = e["center"][:2]
             far = (2 * cx - e["chord"][0], 2 * cy - e["chord"][1])
             obj = self._call(lambda: self.ms.AddDimDiametric(P(e["chord"]), P(far), float(e.get("leader", 0))))
+        else:
+            obj = self._call(lambda: self.ms.AddDimAngular(P(e["center"]), P(e["p1"]), P(e["p2"]),
+                                                           P(e["dimline"])))
         if text != "<>":
             obj.TextOverride = text
+        if "measure_factor" in e and t != "angular_dimension":
+            obj.LinearScaleFactor = float(e["measure_factor"])
+        for k in e.get("suppress", []):
+            setattr(obj, SUPPRESS_VARS[k][1], True)
+        tl = e.get("tolerance")
+        if tl:
+            up, lo = float(tl.get("upper", 0)), float(tl.get("lower", 0))
+            obj.ToleranceDisplay = 1 if abs(up + lo) < 1e-12 else 2     # acTolSymmetrical | acTolDeviation
+            obj.ToleranceUpperLimit = up
+            obj.ToleranceLowerLimit = -lo
+            obj.ToleranceHeightScale = 0.7
+        if e.get("round_to"):
+            obj.RoundDistance = float(e["round_to"])
+        if "decimals" in e:
+            if t == "angular_dimension":
+                obj.TextPrecision = int(e["decimals"])
+            else:
+                obj.PrimaryUnitsPrecision = int(e["decimals"])
+            obj.SuppressTrailingZeros = False
+        if "text_point" in e:
+            obj.TextPosition = P(e["text_point"])
         self._props(obj, e)
         return note
 
@@ -285,8 +371,10 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     extra = spec.get("layers", [])
     kn = config.tcvn_cad()["dim_style"]["_kn"] + [config.tcvn_cad()["ltscale"]["_kn"]]
     rep.assumptions.extend(kn)
+    scale = float(meta.get("drawing_scale", 1.0))
+    rep.metrics["drawing_scale"] = scale
     if backend == "dxf":
-        w = DxfWriter(units, grp, extra)
+        w = DxfWriter(units, grp, extra, scale)
         render(spec, w, rep)
         if out.suffix.lower() == ".dwg":
             dxf = w.save(out.with_suffix(".dxf"))
@@ -299,7 +387,7 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     elif backend == "com":
         from lib.acad_link import ComSession
         with ComSession(version=version, attach=attach) as s:
-            w = ComWriter(s, units, grp, extra)
+            w = ComWriter(s, units, grp, extra, scale)
             for msg in w.warnings:
                 rep.warn("thiet_lap_tcvn", msg)
             render(spec, w, rep)

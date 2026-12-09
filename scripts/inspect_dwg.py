@@ -41,7 +41,12 @@ def collect(doc):
             try:
                 meas = round(e.Measurement, 6)
             except Exception:
-                meas = None  # DXF từ ezdxf mở chỉ đọc: AutoCAD cần quyền ghi để tính lại trị số đo
+                # kích thước nhập từ DXF chưa được AutoCAD tính lại: Update() rồi đọc (cần mở ghi được)
+                try:
+                    e.Update()
+                    meas = round(e.Measurement, 6)
+                except Exception:
+                    meas = None
             dims.append({"type": t, "style": e.StyleName, "measurement": meas,
                          "override": e.TextOverride, "layer": e.Layer})
     sysvars = {k: doc.GetVariable(k) for k in ("INSUNITS", "LTSCALE", "DIMSTYLE", "DIMDSEP", "DIMTXT", "DIMASZ",

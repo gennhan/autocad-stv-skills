@@ -54,7 +54,7 @@ def layer_rows(group, extra_layers=()):
 
 # ---------------------------------------------------------------- ezdxf
 
-def setup_dxf(doc, group, extra_layers=()):
+def setup_dxf(doc, group, extra_layers=(), scale=1.0):
     t = config.tcvn_cad()
     v = style_values(group)
     for name, d in t["linetypes"].items():
@@ -76,7 +76,7 @@ def setup_dxf(doc, group, extra_layers=()):
         blk.add_solid([p[0], p[1], p[2], p[2]], dxfattribs={"color": 0, "layer": "0"})
     dimvars = {"dimtxt": v["dimtxt"], "dimasz": v["dimasz"], "dimexe": v["dimexe"], "dimexo": v["dimexo"],
                "dimgap": v["dimgap"], "dimtad": 1, "dimtih": 0, "dimtoh": 0, "dimdec": v["dimdec"],
-               "dimzin": v["dimzin"], "dimdsep": ord(v["dimdsep"]), "dimlunit": 2, "dimscale": 1.0,
+               "dimzin": v["dimzin"], "dimdsep": ord(v["dimdsep"]), "dimlunit": 2, "dimscale": float(scale),
                "dimclrd": 0, "dimclre": 0, "dimclrt": 0}
     if ds["ten"] not in doc.dimstyles:
         dim = doc.dimstyles.new(ds["ten"], dxfattribs=dimvars | {"dimtxsty": ts["ten"]})
@@ -90,7 +90,7 @@ def setup_dxf(doc, group, extra_layers=()):
     doc.header["$INSUNITS"] = 4
     doc.header["$MEASUREMENT"] = 1
     doc.header["$LUNITS"] = 2
-    doc.header["$LTSCALE"] = v["ltscale"]
+    doc.header["$LTSCALE"] = v["ltscale"] * float(scale)
     doc.header["$PSLTSCALE"] = 1
     doc.header["$DIMSTYLE"] = ds["ten"]
     doc.header["$TEXTSTYLE"] = ts["ten"]
@@ -100,7 +100,7 @@ def setup_dxf(doc, group, extra_layers=()):
 
 # ---------------------------------------------------------------- AutoCAD COM
 
-def setup_com(doc, group, extra_layers=()):
+def setup_com(doc, group, extra_layers=(), scale=1.0):
     """Áp thiết lập vào tài liệu AutoCAD qua COM. Trả trị số đã dùng và danh sách cảnh báo."""
     from .acad_link import com_retry, point, set_var
     t = config.tcvn_cad()
@@ -138,13 +138,14 @@ def setup_com(doc, group, extra_layers=()):
     sysvars = {"DIMTXT": v["dimtxt"], "DIMASZ": v["dimasz"], "DIMEXE": v["dimexe"], "DIMEXO": v["dimexo"],
                "DIMGAP": v["dimgap"], "DIMTAD": 1, "DIMTIH": 0, "DIMTOH": 0, "DIMDEC": v["dimdec"],
                "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMTXSTY": ts["ten"], "DIMLUNIT": 2,
-               "DIMSCALE": 1.0, "DIMBLK": ds["mui_ten_block"]}
+               "DIMSCALE": float(scale), "DIMBLK": ds["mui_ten_block"]}
     for k, val in sysvars.items():
         set_var(doc, k, val)
     dim = com_retry(lambda: doc.DimStyles.Add(ds["ten"]))
     com_retry(lambda: dim.CopyFrom(doc))
     doc.ActiveDimStyle = dim
     doc.ActiveTextStyle = st
-    for k, val in {"INSUNITS": 4, "MEASUREMENT": 1, "LTSCALE": v["ltscale"], "PSLTSCALE": 1, "LWDISPLAY": 1}.items():
+    for k, val in {"INSUNITS": 4, "MEASUREMENT": 1, "LTSCALE": v["ltscale"] * float(scale), "PSLTSCALE": 1,
+                   "LWDISPLAY": 1}.items():
         set_var(doc, k, val)
     return v, warnings

@@ -1,0 +1,66 @@
+{
+  "_ghi_chu": "Thiết lập luồng W1 (PDF vector → DWG). Ánh xạ loại nét do pdf/classify.py nhận ra sang layer TCVN (data/tcvn_cad.json), cách dựng chữ và bảng ô khung tên. Mục [KN] là kinh nghiệm, phải báo cho người dùng.",
+  "phien_ban": "1.0",
+  "layer_theo_loai_net": {
+    "thay": "Net dam",
+    "khuat": "Net khuat",
+    "duong_tam": "Duong tam",
+    "hai_cham_gach": "Net hai cham",
+    "gach_mat_cat": "Mat cat",
+    "manh_lien": "Net manh",
+    "to_dac": "Net manh",
+    "duong_kich_thuoc": "Kich thuoc",
+    "duong_giong": "Kich thuoc",
+    "mui_ten": "Kich thuoc",
+    "duong_dan": "Chu",
+    "gach_chan_chu": "Chu",
+    "cham": "Chu",
+    "bong_chu_thich": "Chu",
+    "chu_thich_manh": "Chu",
+    "ky_hieu": "Chu",
+    "chu_thanh_net": "Chu",
+    "ky_hieu_mat_cat": "Net cat",
+    "mui_ten_mat_cat": "Net cat",
+    "khung_ban_ve": "Khung ten",
+    "khung_ten": "Khung ten",
+    "bang_ke": "Khung ten",
+    "ngoai_khung": "Phu tro",
+    "": "Gia dinh"
+  },
+  "layer_theo_loai_chu": {
+    "khung_ten": "Khung ten",
+    "bang_ke": "Khung ten",
+    "ngoai_khung": "Phu tro",
+    "kich_thuoc": "Kich thuoc",
+    "dung_sai": "Kich thuoc",
+    "_mac_dinh": "Chu"
+  },
+  "chu": {
+    "ty_le_chieu_cao_hoa": 0.716,
+    "_kn": "[KN] Chiều cao chữ AutoCAD (≈ chiều cao chữ hoa) = cỡ chữ PDF (em) × 0,716 – tỉ lệ chữ hoa/em của Arial; .VnArial/.VnTime cùng hệ số xấp xỉ."
+  },
+  "kich_thuoc": {
+    "giu_vi_tri_chu": true,
+    "_ghi_chu": "Kích thước ghép được → DIMENSION thật, định nghĩa bằng điểm trên hình (đầu xa đường gióng) và vị trí đường kích thước; chữ đặt đúng chỗ bản gốc. Không ghép được → giữ nét + chữ rời trên layer Kich thuoc và báo."
+  },
+  "khung_ten": {
+    "_nguon": "Ô khung tên chính 185×55 (TCVN 3821 / ГОСТ 2.104 mẫu 1), tọa độ tính từ góc dưới-phải khung tên: dx sang trái, dy lên (mm giấy). Bản vẽ khác mẫu thì ô không khớp: dùng --meta để khai báo.",
+    "nhan": {
+      "ty_le": ["tỉ lệ", "tỷ lệ", "масштаб", "scale"],
+      "khoi_luong": ["khối lượng", "масса", "mass", "weight"],
+      "to_so": ["tờ số", "tờ", "лист", "sheet"],
+      "so_to": ["số tờ", "листов", "sheets"],
+      "vat_lieu": ["vật liệu", "материал", "material"]
+    },
+    "o": {
+      "ky_hieu": {"dx": [0, 120], "dy": [38, 56], "mau": "^[A-ZĐ0-9][A-Za-zĐ0-9.\\-_/ ]*\\d[A-Za-z0-9.\\-_/ ]*$", "can_dau_cham": true},
+      "san_pham": {"dx": [0, 120], "dy": [38, 56], "khong_phai": "ky_hieu"},
+      "ten": {"dx": [55, 120], "dy": [15, 38]},
+      "vat_lieu": {"dx": [55, 120], "dy": [0, 15]},
+      "don_vi": {"dx": [0, 50], "dy": [0, 10]},
+      "ty_le": {"dx": [0, 18], "dy": [15, 32], "mau": "^\\d+(?:[.,]\\d+)?\\s*:\\s*\\d+(?:[.,]\\d+)?$"},
+      "khoi_luong": {"dx": [18, 35], "dy": [15, 32], "mau": "^\\d+(?:[.,]\\d+)?\\s*(kg)?$"}
+    },
+    "chu_ky": {"dx": [120, 186], "dy": [0, 30], "_ghi_chu": "cặp chức danh – họ tên cùng hàng"}
+  }
+}

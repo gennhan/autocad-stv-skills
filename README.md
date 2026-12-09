@@ -2,7 +2,7 @@
 
 Skill (định dạng Agent Skills, dùng được trên Claude Code và Google Antigravity) để dựng và chuẩn hóa bản vẽ AutoCAD theo TCVN cho cơ khí. Thuộc bộ công cụ STV, cùng với STVPlot và STV Mechanical Standard.
 
-Phiên bản: xem `VERSION`. Đang ở **GĐ1 – khung skill và lõi dùng chung**.
+Phiên bản: xem `VERSION`. Đã xong **GĐ2 – W1 PDF vector → DWG**.
 
 ## Đã có
 - Spec `stv.dwg/1.0` và bộ kiểm (`scripts/validate_spec.py`).
@@ -11,11 +11,11 @@ Phiên bản: xem `VERSION`. Đang ở **GĐ1 – khung skill và lõi dùng chu
 - Kiểm cấu trúc DWG chỉ đọc (`scripts/inspect_dwg.py`).
 - Giải mã chữ TCVN3 → Unicode (`scripts/lib/tcvn3.py`).
 - Kết nối AutoCAD qua phiên riêng (COM) hoặc nodal-acad MCP (`scripts/lib/acad_link.py`).
+- **W1 – PDF vector → DWG** (`scripts/pdf_to_dwg.py`, lõi pdfparse ở `scripts/pdf/`): nét theo layer TCVN, chữ Unicode, kích thước DIMENSION thật, đọc khung tên, tự kiểm chồng hình hai chiều và kiểm lại DWG trong AutoCAD.
 
 ## Lộ trình
 | GĐ | Nội dung |
 |---|---|
-| 2 | W1 – PDF vector → DWG (lõi pdfparse) |
 | 3 | W4 mở rộng – khung tên, bảng kê, hatch, GD&T, nhám, layout; in bằng STVPlot |
 | 4 | W3 – rà soát và sửa DWG theo TCVN, chuyển chữ TCVN3 |
 | 5 | W2 – ảnh/scan → DWG |
@@ -36,10 +36,11 @@ py -3.14 -X utf8 -m pytest -q tests
 SKILL.md              định tuyến cho agent
 config/               cấu hình theo máy
 data/tcvn_cad.json    ánh xạ TCVN → cài đặt AutoCAD (có trích nguồn)
+data/pdf_w1.json      W1: loại nét → layer, bảng ô khung tên
 standards/            submodule STV Mechanical Standard @ v1.1.0
-references/           R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh xạ TCVN
-scripts/              validate_spec · draw_spec · tcvn_setup · inspect_dwg · lib/
-samples/              spec mẫu tổng hợp
+references/           R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh xạ TCVN · W1 PDF → DWG
+scripts/              validate_spec · draw_spec · tcvn_setup · inspect_dwg · pdf_to_dwg · lib/ · pdf/
+samples/              spec mẫu và PDF tổng hợp (tao_pdf_mau.py)
 tests/                pytest offline
 ```
 

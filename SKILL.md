@@ -1,6 +1,6 @@
 ---
 name: autocad-stv
-description: AutoCAD STV Skills – dựng và chuẩn hóa bản vẽ AutoCAD (DWG/DXF) theo TCVN cho cơ khí. Vẽ bản vẽ 2D từ đặc tả JSON (spec stv.dwg), tạo template/layer/nét/kiểu chữ/kiểu kích thước TCVN (mũi tên 30°, dấu phẩy thập phân), kiểm cấu trúc DWG, giải mã chữ TCVN3 (.VnTime, VN*.SHX) sang Unicode; đang mở rộng sang dựng lại DWG từ PDF vector, từ ảnh/scan, và rà soát – sửa DWG có sẵn theo TCVN. Điều khiển AutoCAD qua nodal-acad MCP hoặc COM (pywin32) trên phiên riêng. Dùng khi người dùng nói tới AutoCAD, DWG, DXF, vẽ lại bản vẽ, PDF to DWG, redraw, image to CAD, layer TCVN, dimstyle, khung tên, template .dwt. Không dùng cho mô hình 3D Inventor/SolidWorks (dùng skill của phần mềm đó).
+description: AutoCAD STV Skills – dựng và chuẩn hóa bản vẽ AutoCAD (DWG/DXF) theo TCVN cho cơ khí. Vẽ bản vẽ 2D từ đặc tả JSON (spec stv.dwg), tạo template/layer/nét/kiểu chữ/kiểu kích thước TCVN (mũi tên 30°, dấu phẩy thập phân), kiểm cấu trúc DWG, giải mã chữ TCVN3 (.VnTime, VN*.SHX) sang Unicode; dựng lại DWG từ PDF vector (nét theo layer TCVN, kích thước DIMENSION thật, tự kiểm chồng hình); đang mở rộng sang ảnh/scan và rà soát – sửa DWG có sẵn theo TCVN. Điều khiển AutoCAD qua nodal-acad MCP hoặc COM (pywin32) trên phiên riêng. Dùng khi người dùng nói tới AutoCAD, DWG, DXF, vẽ lại bản vẽ, PDF to DWG, redraw, image to CAD, layer TCVN, dimstyle, khung tên, template .dwt. Không dùng cho mô hình 3D Inventor/SolidWorks (dùng skill của phần mềm đó).
 ---
 
 # AutoCAD STV Skills
@@ -21,7 +21,7 @@ Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thư�
 | Vẽ bản vẽ 2D từ thông số/đặc tả | W4 – `draw_spec.py` | Cơ bản dùng được (GĐ1). Khung tên, bảng kê, hatch, GD&T, nhám: GĐ3 |
 | Tạo template / áp layer, nét, dimstyle TCVN | `tcvn_setup.py` | Dùng được |
 | Kiểm cấu trúc một DWG | `inspect_dwg.py` | Dùng được |
-| Dựng DWG từ PDF vector | W1 | Đang xây (GĐ2), lõi là pdfparse |
+| Dựng DWG từ PDF vector | W1 – `pdf_to_dwg.py` | Dùng được (GĐ2). Đọc `references/W1_pdf-vector-sang-dwg.md` |
 | Rà soát – sửa DWG có sẵn theo TCVN, chuyển chữ TCVN3 | W3 | Đang xây (GĐ4); `lib/tcvn3.py` đã có |
 | Dựng DWG từ ảnh/scan | W2 | Đang xây (GĐ5) |
 
@@ -37,7 +37,10 @@ scripts/draw_spec.py --spec spec.json --dry-run                    # chỉ kiể
 scripts/tcvn_setup.py --out STV_TCVN_A3.dwt --kho-giay A3 --com    # template TCVN
 scripts/tcvn_setup.py --in cu.dwg --out cu_tcvn.dwg --com          # áp thiết lập vào bản sao
 scripts/inspect_dwg.py --dwg ra.dwg --kho-giay A3 --report i.json
+scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dwg           # W1: PDF vector → DWG + chồng hình
+scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dxf --meta m.json   # khai báo khung tên khi đọc sai
 ```
+W1: báo cáo `*.bao_cao.json` cho trạng thái; `needs_review` thường do tỷ lệ khung tên khác tỷ lệ đo, kích thước lệch hình, hoặc chữ đã thành nét. Gửi người dùng ảnh `*.chong_hinh.png` kèm danh sách mục cần duyệt.
 Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
 
 ## Cài đặt môi trường (một lần)
@@ -52,3 +55,4 @@ Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`sta
 - `references/R2_nghiem-thu.md` – profile, trạng thái, report contract.
 - `references/R3_ket-noi-autocad.md` – COM/MCP, lỗi thường gặp, dọn phiên.
 - `references/R4_anh-xa-tcvn-cad.md` – bảng layer, nét, chữ, dimstyle và nguồn.
+- `references/W1_pdf-vector-sang-dwg.md` – luồng PDF vector → DWG.

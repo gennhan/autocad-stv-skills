@@ -38,7 +38,7 @@
     "center_mark": "Duong tam",
     "text": "Chu", "mtext": "Chu",
     "linear_dimension": "Kich thuoc", "aligned_dimension": "Kich thuoc",
-    "radial_dimension": "Kich thuoc", "diameter_dimension": "Kich thuoc"
+    "radial_dimension": "Kich thuoc", "diameter_dimension": "Kich thuoc", "angular_dimension": "Kich thuoc"
   },
   "text_style": {
     "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Font Arial là [KN] vì máy không có ISOCPEUR.",

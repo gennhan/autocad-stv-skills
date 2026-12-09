@@ -153,10 +153,16 @@ def test_setup_dxf_tables():
     ("radial_dimension", "R15", 15.0, "<>", False),
     ("linear_dimension", "2×Ø10", 10.0, "2×Ø<>", False),
     ("linear_dimension", "125", 120.0, "125", True),
-    ("linear_dimension", "(120)", 120.0, "(120)", True),
+    ("linear_dimension", "(120)", 120.0, "(<>)", False),       # kích thước tham khảo
+    ("linear_dimension", "M10x1,5", 10.0, "M<>x1,5", False),
+    ("angular_dimension", "45°", 45.0, "<>", False),
+    ("linear_dimension", "Ø20H7", 20.0, "Ø<>H7", False),
 ])
 def test_dim_text(etype, text, measured, want, warn):
-    got, note = draw_spec.dim_text({"type": etype, "text": text}, measured)
+    e = {"type": etype, "text": text}
+    if text.endswith("H7"):
+        e["fit"] = "H7"
+    got, note = draw_spec.dim_text(e, measured)
     assert got == want
     assert bool(note) == warn
 

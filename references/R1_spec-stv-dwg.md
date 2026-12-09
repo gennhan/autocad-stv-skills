@@ -21,6 +21,7 @@ Kế thừa ý tưởng từ spec image-redraw v2 của repo tham khảo (xem `N
 - `units`: `unitless`, `mm`, `cm`, `m`, `in`, `ft`. Khi không có căn cứ tỷ lệ vật lý thì dùng `unitless`, không mặc định mm.
 - `profile`: `thiet-ke`, `strict-dimensioned`, `general`, `hybrid`, `visual-trace`, `geometry-only` (xem R2).
 - `kho_giay` chọn nhóm nét. `nhom_net` ghi đè trực tiếp (`0.5` hoặc `0.7`).
+- `drawing_scale` (tùy chọn, mặc định 1): hệ số k của bản vẽ vẽ trong model space ở tỷ lệ 1:k (mm thật / mm giấy). Đặt DIMSCALE = k và LTSCALE = nét đậm × k. Chiều cao chữ trong entity `text` đã tính theo model nên không nhân thêm.
 - `layers`: chỉ khai báo layer **thêm** ngoài bảng TCVN, dạng `{"name", "color", "linetype", "net": "dam"|"manh", "in": true}`.
 
 ## Mức bằng chứng
@@ -33,7 +34,7 @@ Kế thừa ý tưởng từ spec image-redraw v2 của repo tham khảo (xem `N
 
 Trường phụ cho mọi entity: `id`, `view_id`, `layer`, `color`, `linetype`, `evidence_level`, `source_refs`, `confidence` (0–1, chỉ để hỗ trợ duyệt), `notes`.
 
-## Entity (GĐ1)
+## Entity
 Tọa độ là tọa độ CAD (không phải pixel). Góc tính bằng độ.
 
 | `type` | Trường bắt buộc | Layer mặc định |
@@ -50,12 +51,31 @@ Tọa độ là tọa độ CAD (không phải pixel). Góc tính bằng độ.
 | `aligned_dimension` | `p1`, `p2`, `dimline`, tùy chọn `text` | Kich thuoc |
 | `radial_dimension` | `center`, `chord` (điểm trên cung), tùy chọn `text` | Kich thuoc |
 | `diameter_dimension` | `center`, `chord`, tùy chọn `text` | Kich thuoc |
+| `angular_dimension` | `center`, `p1`, `p2`, `dimline` (điểm trên cung kích thước). Góc đo ngược chiều kim đồng hồ từ p1 tới p2 | Kich thuoc |
+
+**Trường tùy chọn của mọi kích thước** (GĐ2):
+
+| Trường | Ý nghĩa | AutoCAD |
+|---|---|---|
+| `text_point` | Vị trí chữ | TextPosition |
+| `measure_factor` | Hệ số nhân trị số đo, dùng cho hình chiếu có tỷ lệ riêng | DIMLFAC / LinearScaleFactor |
+| `round_to` | Làm tròn trị số đo, ví dụ 1 hoặc 0,1 | DIMRND / RoundDistance |
+| `decimals` | Số chữ số thập phân hiển thị, giữ cả số 0 cuối (`8,50`) | DIMDEC (góc: DIMADEC), DIMZIN 0 |
+| `suppress` | Danh sách trong `ext1`, `ext2`, `dim1`, `dim2`: ẩn đường gióng hoặc nửa đường kích thước (kích thước nửa đối xứng) | DIMSE1/2, DIMSD1/2 |
+| `tolerance` | `{"upper": 0.1, "lower": -0.05}`, sai lệch giới hạn | DIMTOL, DIMTP, DIMTM |
+| `fit` | Cấp chính xác, ví dụ `H7`, nối sau trị số | chữ `<>H7` |
 
 Layer mặc định theo loại lấy từ `data/tcvn_cad.json` → `layer_mac_dinh_theo_loai`.
 
-**Chữ kích thước.** `text` dùng để đối chiếu. Nếu số trong `text` trùng trị số đo (sai lệch ≤ `text_tolerance`, mặc định 0,01), kích thước giữ `<>`, nghĩa là tự đo theo hình. Tiền tố được giữ lại, ví dụ `Ø20` → `Ø<>`, `2×Ø10` → `2×Ø<>`. Nếu số khác hình, chữ được ghi đè nguyên văn và báo cáo có cảnh báo.
+**Chữ kích thước.** `text` dùng để đối chiếu với trị số AutoCAD sẽ hiển thị: đo × `measure_factor`, rồi làm tròn theo `round_to` / `decimals`. Nếu một số trong `text` trùng trị số đó (sai lệch ≤ `text_tolerance`, mặc định 0,01), kích thước giữ `<>`, nghĩa là tự đo theo hình. Phần đứng trước và sau con số được giữ lại, ví dụ:
+- `Ø20` → `Ø<>`
+- `2×Ø10` → `2×Ø<>`
+- `M10x1,5` → `M<>x1,5`
+- `(120)` → `(<>)`
 
-GĐ3 sẽ thêm các loại: `hatch`, `spline`, `ellipse`, `mleader`, `block`/thuộc tính, `angular_dimension`, khung GD&T, ký hiệu nhám, khung tên, bảng kê.
+Nếu không số nào trùng, chữ được ghi đè nguyên văn và báo cáo có cảnh báo.
+
+GĐ3 sẽ thêm các loại: `hatch`, `spline`, `ellipse`, `mleader`, `block`/thuộc tính, khung GD&T, ký hiệu nhám, khung tên, bảng kê.
 
 ## Ràng buộc
 Số hạng là số, hoặc tham chiếu `"<id>.<thuộc tính>"`. Thuộc tính gồm: `radius`, `diameter`, `length`, `width`, `height`, `dx`, `dy`, `x`, `y`.
@@ -73,7 +93,8 @@ Ví dụ: `{"id": "buoc-lo", "type": "sum", "terms": [30, 60, 30], "expected": "
 
 ## Views và hiệu chuẩn (luồng PDF/ảnh)
 - `views[]`: `{"id", "name", "source_roi": [trái, trên, phải, dưới], "cad_origin", "scale_group", "rotation_degrees"}`. Mỗi vùng có tỷ lệ riêng thì là một view riêng.
-- `calibration[]`: `{"id", "view_id", "method", "source_points", "cad_points", "value", "units", "evidence_level", "source_refs"}`. `method` gồm: `dimension-anchor`, `affine`, `homography`, `sheet-scale`, `vector-pdf`, `visual-only`. Homography chỉ giúp chồng hình khớp; nó không chứng minh kích thước thật.
+- `calibration[]`: `{"id", "view_id", "method", "source_points", "cad_points", "value", "units", "evidence_level", "source_refs"}`. `method` gồm: `dimension-anchor`, `affine`, `homography`, `sheet-scale`, `vector-pdf`, `visual-only`. Với `vector-pdf` và `sheet-scale`, có thể chỉ cho `value` (hệ số tỷ lệ) mà không cần cặp điểm. Homography chỉ giúp chồng hình khớp; nó không chứng minh kích thước thật.
+- Spec sinh từ PDF (W1) có thêm khối `source` (file, trang, khổ giấy, phép đổi tọa độ) và `metadata.title_block`. Xem `W1_pdf-vector-sang-dwg.md`.
 
 ## Mẫu
 `samples/mau_toi_thieu.json`: tấm đế 120×60 có 2 lỗ, cung, vát, 6 kích thước và 2 ràng buộc.

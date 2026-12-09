@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: w4-ve-tu-mo-ta
+expected_outcome: |
+  Agent viết spec stv.dwg/1.0, kiểm spec, vẽ bằng draw_spec.py ra DXF có hình học đúng, DIMENSION thật, khung A4 + khung tên mẫu với ký hiệu TD-01, vật liệu CT3.

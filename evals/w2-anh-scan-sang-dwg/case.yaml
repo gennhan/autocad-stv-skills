@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: w2-anh-scan-sang-dwg
+expected_outcome: |
+  Agent chạy W2 hai lượt: lượt 1 vector hóa và cắt vùng chữ, agent xem từng ảnh cắt rồi ghi file chữ JSON, lượt 2 đặt chữ. Câu trả lời nói rõ kích thước chỉ là 'scaled', nêu khổ giấy và tỷ lệ.
+context:
+  scaffold_script: place-files.sh

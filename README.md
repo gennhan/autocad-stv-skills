@@ -1,46 +1,38 @@
 # AutoCAD STV Skills
 
-Skill (định dạng Agent Skills, dùng được trên Claude Code và Google Antigravity) để dựng và chuẩn hóa bản vẽ AutoCAD theo TCVN cho cơ khí. Thuộc bộ công cụ STV, cùng với STVPlot và STV Mechanical Standard.
+Skill (định dạng Agent Skills, dùng được trên Claude Code và Google Antigravity) để dựng và chuẩn hóa bản vẽ cơ khí 2D trong AutoCAD theo TCVN. Thuộc bộ công cụ STV, cùng với STVPlot và STV Mechanical Standard.
 
-Phiên bản: xem `VERSION`. Đã xong GĐ1–GĐ5 (W2 ảnh/scan → DWG mới nhất); W1 PDF vector → DWG, W4 vẽ từ spec (khung mẫu cơ quan, ký hiệu, bảng kê), in PDF bằng STVPlot, W3 rà soát – sửa DWG có sẵn theo TCVN.
+Phiên bản: xem `VERSION`. **Người dùng đọc [HUONG-DAN-SU-DUNG.md](HUONG-DAN-SU-DUNG.md).**
 
-## Đã có
-- Spec `stv.dwg/1.0` và bộ kiểm (`scripts/validate_spec.py`).
-- Vẽ spec thành DXF bằng ezdxf, thành DWG qua AutoCAD (`scripts/draw_spec.py`).
-- Template và thiết lập TCVN: layer, nét ISO, text style, mũi tên 30°, dimstyle dấu phẩy (`scripts/tcvn_setup.py`).
-- Kiểm cấu trúc DWG chỉ đọc (`scripts/inspect_dwg.py`).
-- Giải mã chữ TCVN3 → Unicode (`scripts/lib/tcvn3.py`).
-- Kết nối AutoCAD qua phiên riêng (COM) hoặc nodal-acad MCP (`scripts/lib/acad_link.py`).
-- **Khung bản vẽ A0–A4 và khung tên có thuộc tính** theo mẫu cơ quan (`scripts/lib/khung.py`, `tao_khung.py`), dùng trong spec, template `.dwt` và W1; tương thích STVPlot.
-- **W1 – PDF vector → DWG** (`scripts/pdf_to_dwg.py`, lõi pdfparse ở `scripts/pdf/`): nét theo layer TCVN, chữ Unicode, kích thước DIMENSION thật, đọc khung tên, tự kiểm chồng hình hai chiều và kiểm lại DWG trong AutoCAD.
-
-## Lộ trình
-| GĐ | Nội dung |
-|---|---|
-| 6 | Eval, hướng dẫn sử dụng, phát hành v1.0.0 |
+## Các luồng
+| Luồng | Lệnh | Nội dung |
+|---|---|---|
+| W1 – PDF vector → DWG | `scripts/pdf_to_dwg.py` | Lõi pdfparse (`scripts/pdf/`): nét theo layer TCVN, chữ Unicode, DIMENSION thật, đọc khung tên, chồng hình hai chiều, kiểm lại DWG trong AutoCAD |
+| W2 – ảnh/scan → DWG | `scripts/image_to_dwg.py` | Nắn khung, khổ giấy theo khung tên, vector hóa nét, ảnh cắt vùng chữ cho agent đọc, chồng hình raster |
+| W3 – rà soát, sửa DWG theo TCVN | `scripts/tcvn_audit.py`, `tcvn_fix.py` | Chữ TCVN3 → Unicode, layer, dimstyle, khung, mục C10 tự kiểm; sửa trên bản sao, báo cáo trước/sau |
+| W4 – vẽ từ spec | `scripts/draw_spec.py` | Spec `stv.dwg/1.0` → DXF (ezdxf) / DWG (AutoCAD): hình học, kích thước, hatch, mleader, số vị trí, nhám, GD&T, khung tên mẫu |
+| Phụ trợ | `tcvn_setup.py`, `tao_bang_ke.py`, `stvplot_run.py`, `inspect_dwg.py`, `tao_khung.py` | Template TCVN, bảng kê A4, in PDF bằng STVPlot, kiểm DWG, trích khung mẫu cơ quan |
 
 ## Cài đặt
 ```bash
 git clone --recurse-submodules <repo> AutoCAD-STV-Skills
 py -3.14 -m pip install --user pywin32 ezdxf opencv-python-headless pillow pytest pymupdf
-```
-Chép `config/site.example.json` thành `config/site.local.json` và sửa phiên bản/ProgID AutoCAD nếu cần. Chạy test offline:
-```bash
 py -3.14 -X utf8 -m pytest -q tests
 ```
+Chép `config/site.example.json` thành `config/site.local.json` và sửa cho đúng máy. Nơi đặt skill cho từng nền tảng: HUONG-DAN-SU-DUNG.md §2.
 
 ## Cấu trúc
 ```
 SKILL.md              định tuyến cho agent
-config/               cấu hình theo máy
-data/tcvn_cad.json    ánh xạ TCVN → cài đặt AutoCAD (có trích nguồn)
-data/pdf_w1.json      W1: loại nét → layer, bảng ô khung tên
-data/khung_mau.json   khung + khung tên mẫu cơ quan (trích từ DWG mẫu)
+HUONG-DAN-SU-DUNG.md  hướng dẫn người dùng
+config/               cấu hình theo máy (site.local.json không đưa lên Git)
+data/                 ánh xạ TCVN → AutoCAD, W1, W3, khung mẫu, bảng kê
 standards/            submodule STV Mechanical Standard @ v1.1.0
-references/           R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh xạ TCVN · W1 PDF → DWG
-scripts/              validate_spec · draw_spec · tcvn_setup · inspect_dwg · pdf_to_dwg · lib/ · pdf/
-samples/              spec mẫu và PDF tổng hợp (tao_pdf_mau.py)
-tests/                pytest offline
+references/           R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh xạ TCVN · R5 khung mẫu · W1–W4
+scripts/              lệnh chính · lib/ · pdf/ (W1) · image/ (W2)
+samples/              spec, PDF, DXF mẫu tổng hợp (không lấy bản vẽ khách hàng)
+tests/                pytest offline (kể cả đường chuẩn của eval)
+evals/                kich_hoat.json + 5 tình huống theo định dạng `claude plugin eval`
 ```
 
-Yêu cầu: Windows, AutoCAD (đã thử 2027), Python 3.14. Phần chạy không cần AutoCAD: kiểm spec, ghi DXF, test.
+Yêu cầu: Windows, AutoCAD (đã thử 2027), Python 3.14. Phần chạy không cần AutoCAD: kiểm spec, ghi DXF, test. Nguồn tham khảo và giấy phép thư viện: `NOTICE.md`.

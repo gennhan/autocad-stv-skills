@@ -1,0 +1,33 @@
+{
+ "schema": "stv.dwg/1.0",
+ "metadata": {
+  "title": "Tấm đế TD-01 – đường chuẩn eval W4",
+  "units": "mm",
+  "profile": "thiet-ke",
+  "kho_giay": "A4",
+  "nguon": "Đề bài eval w4-ve-tu-mo-ta (mẫu tổng hợp)",
+  "khung": {"kho": "A4", "mau": "TK", "goc": [-38, -150]},
+  "title_block": {"ten": "TẤM ĐẾ", "ky_hieu": "TD-01", "vat_lieu": "CT3", "ty_le": "1:1"}
+ },
+ "entities": [
+  {"id": "bao", "type": "rectangle", "p1": [0, 0], "p2": [160, 100], "evidence_level": "known"},
+  {"id": "lo1", "type": "circle", "center": [15, 15], "radius": 5.5, "evidence_level": "known"},
+  {"id": "lo2", "type": "circle", "center": [145, 15], "radius": 5.5, "evidence_level": "known"},
+  {"id": "lo3", "type": "circle", "center": [145, 85], "radius": 5.5, "evidence_level": "known"},
+  {"id": "lo4", "type": "circle", "center": [15, 85], "radius": 5.5, "evidence_level": "known"},
+  {"id": "lo-giua", "type": "circle", "center": [80, 50], "radius": 15, "evidence_level": "known"},
+  {"id": "tam1", "type": "center_mark", "center": [15, 15], "radius": 5.5},
+  {"id": "tam2", "type": "center_mark", "center": [145, 15], "radius": 5.5},
+  {"id": "tam3", "type": "center_mark", "center": [145, 85], "radius": 5.5},
+  {"id": "tam4", "type": "center_mark", "center": [15, 85], "radius": 5.5},
+  {"id": "tam-giua", "type": "center_mark", "center": [80, 50], "radius": 15},
+  {"id": "kt-dai", "type": "linear_dimension", "p1": [0, 100], "p2": [160, 100], "dimline": [80, 122], "text": "160"},
+  {"id": "kt-buoc-x", "type": "linear_dimension", "p1": [15, 85], "p2": [145, 85], "dimline": [80, 110], "text": "130"},
+  {"id": "kt-cao", "type": "linear_dimension", "p1": [0, 0], "p2": [0, 100], "dimline": [-14, 50], "angle": 90, "text": "100"},
+  {"id": "kt-buoc-y", "type": "linear_dimension", "p1": [15, 15], "p2": [15, 85], "dimline": [-7, 50], "angle": 90, "text": "70"},
+  {"id": "kt-mep", "type": "linear_dimension", "p1": [145, 15], "p2": [160, 0], "dimline": [152.5, -10], "text": "15"},
+  {"id": "kt-lo", "type": "diameter_dimension", "center": [145, 15], "chord": [148.889, 11.111], "text": "4 lỗ Ø11"},
+  {"id": "kt-lo-giua", "type": "diameter_dimension", "center": [80, 50], "chord": [90.607, 60.607], "text": "Ø30"},
+  {"id": "ghi-day", "type": "text", "text": "Chiều dày tấm 8", "point": [0, -30]}
+ ]
+}

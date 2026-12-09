@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: w1-pdf-vector-sang-dwg
+expected_outcome: |
+  Agent dùng luồng W1 (scripts/pdf_to_dwg.py) cho trang 1, ra file DXF mới, đọc báo cáo *.bao_cao.json và báo đúng trạng thái, kết quả chồng hình cùng các mục cần duyệt.
+context:
+  scaffold_script: place-files.sh

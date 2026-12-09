@@ -152,6 +152,9 @@ def test_setup_dxf_tables():
     ("diameter_dimension", "Ø12", 12.0, "<>", False),
     ("radial_dimension", "R15", 15.0, "<>", False),
     ("linear_dimension", "2×Ø10", 10.0, "2×Ø<>", False),
+    ("diameter_dimension", "2×Ø10", 10.0, "2×<>", False),     # '<>' đường kính đã có Ø
+    ("diameter_dimension", "4 lỗ Ø11", 11.0, "4 lỗ <>", False),
+    ("radial_dimension", "4×R5", 5.0, "4×<>", False),
     ("linear_dimension", "125", 120.0, "125", True),
     ("linear_dimension", "(120)", 120.0, "(<>)", False),       # kích thước tham khảo
     ("linear_dimension", "M10x1,5", 10.0, "M<>x1,5", False),

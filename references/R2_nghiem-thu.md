@@ -47,4 +47,5 @@ Thứ tự ưu tiên: fail > blocked > needs_review > pass_with_warnings > pass.
 2. **Vẽ** (`draw_spec.py`): toàn bộ bước 1, cộng số entity đã vẽ hoặc bỏ qua, chữ kích thước bị ghi đè, file đầu ra tồn tại.
 3. **DWG** (`inspect_dwg.py`, chỉ đọc): ModelSpace không rỗng (template thì được rỗng); layer TCVN đúng linetype, lineweight, cờ in; dimstyle TCVN; INSUNITS; DIMDSEP; DIMBLK; DIMTXT, DIMASZ, DIMEXE; text style; kích thước bị ghi đè.
 
-Các bước sẽ thêm ở giai đoạn sau: chồng hình với nguồn PDF/ảnh (GĐ2, GĐ5) và kiểm theo checklist C10 (GĐ4).
+4. **Chồng hình với nguồn**: W1 so nét vector PDF ↔ spec hai chiều (`pdf/verify.py`); W2 so mực ảnh đã nắn ↔ nét vẽ trong 0,5 mm (`image/verify.py`).
+5. **Rà soát TCVN / C10** (`tcvn_audit.py`): layer, chữ, dimstyle, khung và các mục checklist C10 tự kiểm được (W3).

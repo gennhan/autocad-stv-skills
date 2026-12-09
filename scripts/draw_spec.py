@@ -52,8 +52,11 @@ def dim_text(e, measured):
         prefix, suffix = s[:m.start()].strip(), s[m.end():].strip()
         if e["type"] == "angular_dimension":
             suffix = suffix.lstrip("°º")
-        if prefix == AUTO_PREFIX.get(e["type"]):
-            prefix = ""
+        auto = AUTO_PREFIX.get(e["type"])
+        if auto and prefix.endswith(auto):           # '<>' của Ø/R đã tự có tiền tố: '4 lỗ Ø11' → '4 lỗ <>'
+            prefix = prefix[:-len(auto)].rstrip()
+            if prefix and not prefix.endswith(("×", "x", "X")):
+                prefix += " "
         return prefix + "<>" + suffix + fit, None
     return str(txt), f"chữ '{txt}' khác trị số đo {measured:.4g} → override"
 

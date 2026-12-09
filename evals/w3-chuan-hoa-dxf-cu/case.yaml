@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: w3-chuan-hoa-dxf-cu
+expected_outcome: |
+  Agent rà soát bằng tcvn_audit.py, sửa bằng tcvn_fix.py ra file mới, báo số vấn đề trước/sau và đưa các ánh xạ suy đoán cho người dùng duyệt.
+context:
+  scaffold_script: place-files.sh

@@ -7,7 +7,7 @@ Mã: `scripts/lib/acad_link.py`. Cấu hình: `config/site.local.json` (không c
 |---|---|---|
 | `dxf` (ezdxf) | Mặc định của `draw_spec.py` và `tcvn_setup.py` khi ghi `.dxf` | Không cần AutoCAD, kết quả tất định. Muốn ra `.dwg` thì AutoCAD mở DXF rồi lưu DWG |
 | `com` (pywin32) | Vẽ trực tiếp, chuyển DXF→DWG, tạo `.dwt`, kiểm DWG | **Phiên AutoCAD riêng** (`DispatchEx`), tự đóng khi xong |
-| `mcp` (nodal-acad) | Khi cầu nối được bật | Chưa dùng để vẽ ở GĐ1. Danh sách tool chỉ lấy được khi cầu nối bật |
+| `mcp` (nodal-acad) | Khi cầu nối được bật | Bản 1.0 chưa dùng để vẽ (cầu nối chưa chạy được trên máy phát triển); mọi script dùng COM. Danh sách tool chỉ lấy được khi cầu nối bật |
 
 `choose_backend()` thử lần lượt theo `autocad.backend_uu_tien`.
 

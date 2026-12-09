@@ -23,5 +23,8 @@ Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-s
 ## STV Mechanical Standard
 https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submodule `standards/` (tag v1.1.0). Đây là nguồn của mọi trị số tiêu chuẩn.
 
+## skill-creator (Anthropic)
+Thư mục `evals/` theo định dạng tình huống của skill-creator / `claude plugin eval` (schema 1.1) và dạng bộ câu kích hoạt `[{query, should_trigger}]`. Không chép mã.
+
 ## Thư viện
 ezdxf (MIT), PyMuPDF (AGPL/thương mại), pywin32 (PSF), OpenCV (Apache 2.0), Pillow (HPND).

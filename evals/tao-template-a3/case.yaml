@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: tao-template-a3
+expected_outcome: |
+  Agent dùng scripts/tcvn_setup.py --kho-giay A3 --khung --com trong phiên AutoCAD riêng, ra STV_A3.dwt, kiểm lại bằng inspect_dwg.py và báo các trị số kinh nghiệm [KN].

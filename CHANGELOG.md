@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 1.0.0 – 09/12/2026 (GĐ6: eval, hướng dẫn, phát hành)
+- `HUONG-DAN-SU-DUNG.md`: cài đặt, đăng ký skill trên Claude Code/Antigravity/ứng dụng Claude, cách giao việc từng luồng, đọc trạng thái, an toàn, đổi mẫu khung, sự cố, giới hạn.
+- `evals/kich_hoat.json` (20 câu nên/không nên gọi skill) và 5 tình huống `evals/<case>/` (W1, W2, W3, W4, template) theo định dạng `claude plugin eval`.
+- `tests/test_eval_duong_chuan.py`: chạy đường chuẩn của từng tình huống trên đúng file đầu vào và kiểm các điều grader đòi hỏi; kiểm định dạng case.
+- `samples/tam_de_td01.json`: spec đường chuẩn W4.
+- Mô tả skill viết lại: thêm bảng kê, số vị trí/nhám/GD&T, in PDF STVPlot, scan; nêu rõ khi không dùng (3D, Inventor/SolidWorks/Revit, chỉ tra tiêu chuẩn, PDF → Excel).
+- Sửa `draw_spec.dim_text`: kích thước đường kính/bán kính có chữ dạng `4 lỗ Ø11`, `2×Ø10`, `4×R5` không còn lặp ký hiệu (AutoCAD tự thêm Ø/R vào `<>`); đã kiểm trong AutoCAD 2027.
+- README viết lại theo trạng thái 1.0.
+
 ## 0.5.0 – 09/12/2026 (GĐ5: W2 ảnh/scan → DWG)
 - `scripts/image/preflight.py`: đọc ảnh/trang PDF, chất lượng, khung trong (tứ giác lớn nhất), khổ giấy theo tỉ lệ khung tên/khung, nắn phối cảnh về hệ tờ 10 px/mm.
 - `scripts/image/trace.py`: đường tròn (HOUGH_GRADIENT_ALT + kiểm mực chu vi), vùng chữ (bỏ thành phần mảnh-dài, chuỗi gạch; gộp cùng dòng), nét ngang/đứng (dải + bề dày, nét đứt khuất/tâm), cung/xiên/gạch mặt cắt trên xương, đậm/mảnh, khung.

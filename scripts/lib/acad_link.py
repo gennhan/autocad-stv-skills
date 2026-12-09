@@ -179,8 +179,9 @@ class ComSession:
             time.sleep(1.0)
         raise AcadError(f"AutoCAD {self.version} không sẵn sàng sau {self.start_timeout:.0f} s: {last}")
 
-    def new_document(self, template=""):
-        tpl = template or config.expand(config.site()["autocad"].get("template_dwt", ""))
+    def new_document(self, template="", use_default=True):
+        """Bản vẽ mới. use_default=False: không dùng template_dwt trong config (bản sao chính xác cần tờ trống)."""
+        tpl = template or (config.expand(config.site()["autocad"].get("template_dwt", "")) if use_default else "")
         # Khi vừa đóng hết bản vẽ (AutoCAD về trang Start), Documents có lúc trả đối tượng "<unknown>" không có
         # Add, hoặc Add trả proxy phương thức "<COMObject Add>" thay vì document → chờ, lấy lại, dùng ActiveDocument.
         deadline = time.monotonic() + 30

@@ -6,6 +6,9 @@ https://github.com/pengxiaoan/autocad-dwg-redraw-skill (commit `ed182ec`). Repo 
 - các profile nghiệm thu, trạng thái `pass … fail`, cấu trúc report JSON;
 - cấu trúc spec image-redraw v2 (views, calibration, constraints sum/difference/equality);
 - ghi chú ổn định AutoCAD COM (trang Start, `Documents.Open` trả proxy, lỗi "call was rejected by callee").
+- (GĐ7, v1.1.0) luồng "Source DWG": hồ sơ bản vẽ dạng prompt (`dwg_prompt_builder.py`) → `scripts/dwg_profile.py`; bản sao bằng `CopyObjects` và kiểm số entity (`dwg_redraw.py`) → `scripts/dwg_copy.py` + `scripts/dwg_compare.py` (chép mọi layout, đối chứng thêm kích thước, layer, block, chữ, bao hình); trích dữ liệu để vẽ lại bằng mã (DXFOUT/DATAEXTRACTION) → `scripts/dwg_to_spec.py`.
+
+Cố ý không kế thừa: `--restart-autocad` (chạy `taskkill /IM acad.exe /F`, tắt mọi AutoCAD đang mở kể cả bản vẽ chưa lưu) và việc tự gắn `GetActiveObject` vào phiên người dùng. Skill này luôn mở phiên AutoCAD riêng (`scripts/lib/acad_link.py`), chỉ gắn phiên đang mở khi có `--attach`.
 
 Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-stv-skill` (chỉ đọc).
 

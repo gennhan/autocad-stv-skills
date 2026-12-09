@@ -75,6 +75,37 @@ def gdt_content(frames):
     return "^J".join(lines)
 
 
+def parse_gdt(content):
+    """Ngược của gdt_content: nội dung TOLERANCE → frames, hoặc None khi có ký hiệu không nhận ra."""
+    import re
+    inv = {v: k for k, v in GDT.items()}
+    inv_mod = {v: k for k, v in GDT_MOD.items()}
+    font = re.compile(r"\{\\Fgdt;(\w)\}")
+    dia = "{\\Fgdt;n}"
+    frames = []
+    for line in (content or "").split("^J"):
+        parts = line.split("%%v")
+        m = font.fullmatch(parts[0].strip())
+        if not m or m.group(1) not in inv or len(parts) < 2:
+            return None
+        f = {"dac_trung": inv[m.group(1)]}
+        tol = parts[1]
+        if tol.startswith(dia):
+            f["duong_kinh"] = True
+            tol = tol[len(dia):]
+        mods = font.findall(tol)
+        if any(c not in inv_mod for c in mods):
+            return None
+        if mods:
+            f["bo_tro"] = inv_mod[mods[0]]
+        f["dung_sai"] = font.sub("", tol).strip()
+        datums = [font.sub("", c).strip() for c in parts[2:]]
+        if any(datums):
+            f["chuan"] = [c for c in datums if c]
+        frames.append(f)
+    return frames or None
+
+
 # ---------------------------------------------------------------- block nhám
 
 def ensure_nham_dxf(doc, kieu, text_style="TCVN", layer="Kich thuoc"):

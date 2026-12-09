@@ -200,6 +200,8 @@ class DxfWriter:
         elif t == "aligned_dimension":
             dist = _dist_to_line(e["dimline"], e["p1"], e["p2"])
             d = self.msp.add_aligned_dim(p1=e["p1"][:2], p2=e["p2"][:2], distance=dist, **kw)
+            # ezdxf ghi kích thước song song thành kích thước xoay (dimtype 0); AutoCAD AddDimAligned là dimtype 1
+            d.dimension.dxf.dimtype = (d.dimension.dxf.dimtype & ~7) | 1
         elif t == "radial_dimension":
             d = self.msp.add_radius_dim(center=e["center"][:2], mpoint=e["chord"][:2], **kw)
         elif t == "diameter_dimension":
@@ -581,7 +583,9 @@ def expand_parts_list(e, meta, scale):
     return ents
 
 
-def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None):
+def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None,
+        session=None):
+    """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD)."""
     spec = specmod.load(spec_path)
     rep = specmod.validate(spec, spec_path=spec_path)
     rep.tool = "stv.draw_spec"
@@ -609,20 +613,19 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
         render(spec, w, rep)
         if out.suffix.lower() == ".dwg":
             dxf = w.save(out.with_suffix(".dxf"))
-            from lib.acad_link import ComSession
-            with ComSession(version=version, attach=attach) as s:
+            with _session(session, version, attach) as s:
                 s.convert(dxf, out)
             rep.metrics["dxf_trung_gian"] = str(dxf)
         else:
             w.save(out)
     elif backend == "com":
-        from lib.acad_link import ComSession
-        with ComSession(version=version, attach=attach) as s:
+        with _session(session, version, attach) as s:
             w = ComWriter(s, units, grp, extra, scale)
             for msg in w.warnings:
                 rep.warn("thiet_lap_tcvn", msg)
             render(spec, w, rep)
             w.save(out)
+            s.close_doc(w.doc)
     else:
         raise SystemExit(f"backend chưa hỗ trợ: {backend} (MCP sẽ thêm khi có danh sách tool nodal-acad)")
     rep.check("file_ra", out.is_file() and out.stat().st_size > 0, f"{out}")
@@ -630,6 +633,15 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     if report_path:
         rep.write(report_path)
     return rep
+
+
+def _session(session, version, attach):
+    """Phiên được truyền vào thì dùng lại (không đóng); không có thì mở phiên riêng và tự đóng."""
+    from contextlib import nullcontext
+    if session is not None:
+        return nullcontext(session)
+    from lib.acad_link import ComSession
+    return ComSession(version=version, attach=attach)
 
 
 def main(argv=None):

@@ -170,12 +170,17 @@ def find_title_blocks(doc, frames):
     """Khung tên có thuộc tính ở góc dưới-phải mỗi khung: {tag: giá trị}. Không có thuộc tính → None."""
     res = []
     refs = [e for e in doc.modelspace().query("INSERT") if e.attribs]
+    le = khung.data()["kho_giay"]["le"]
     for f in frames:
         box = f["khung"] or f["giay"]
+        corners = [(box[2], box[1])]
+        if f["khung"] is None:      # khung là block (không tách được khung trong): góc khung trong theo lề chuẩn
+            g, k = f["giay"], f["k"]
+            corners.append((g[2] - le["phai"] * k, g[1] + le["duoi"] * k))
         best = None
         for r in refs:
             x, y = r.dxf.insert[0], r.dxf.insert[1]
-            if abs(x - box[2]) < 3 * f["k"] and abs(y - box[1]) < 3 * f["k"]:
+            if any(abs(x - cx) < 3 * f["k"] and abs(y - cy) < 3 * f["k"] for cx, cy in corners):
                 best = r
         res.append({a.dxf.tag: a.dxf.text for a in best.attribs} if best is not None else None)
     return res

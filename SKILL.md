@@ -27,6 +27,7 @@ Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thư�
 | Dựng DWG từ PDF vector | W1 – `pdf_to_dwg.py` | Dùng được. Đọc `references/W1_pdf-vector-sang-dwg.md` |
 | Rà soát – sửa DWG có sẵn theo TCVN, chuyển chữ TCVN3 | W3 – `tcvn_audit.py`, `tcvn_fix.py` | Dùng được. Đọc `references/W3_chuan-hoa-dwg-tcvn.md` |
 | Dựng DWG từ ảnh/scan | W2 – `image_to_dwg.py` | Dùng được: nét tự động, chữ do agent đọc từ ảnh cắt. Đọc `references/W2_anh-scan-sang-dwg.md` |
+| Có sẵn DWG: hồ sơ bản vẽ, bản sao chính xác (mọi layout), trích spec để dựng lại, so hai bản vẽ | W5 – `dwg_profile.py`, `dwg_copy.py`, `dwg_to_spec.py`, `dwg_compare.py` | Dùng được. Đọc `references/W5_dwg-nguon.md` |
 
 Luồng chưa xong: nói rõ với người dùng, không tự chế quy trình thay thế âm thầm.
 
@@ -49,7 +50,12 @@ scripts/stvplot_run.py --dwg ra.dwg --out ra.pdf                   # in PDF bằ
 scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bảng kê A4
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dwg           # W1: PDF vector → DWG + chồng hình
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dxf --meta m.json   # khai báo khung tên khi đọc sai
+scripts/dwg_profile.py --dwg nguon.dwg --md nguon.ho_so.md           # W5: hồ sơ bản vẽ (chỉ đọc)
+scripts/dwg_copy.py --src nguon.dwg --out ban_sao.dwg                # W5: bản sao chính xác + đối chứng
+scripts/dwg_to_spec.py --dwg nguon.dwg --out nguon.spec.json --dung-lai moi.dwg   # W5: trích spec, vẽ lại, đối chứng
+scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do dung_lai]  # W5: so hai bản vẽ
 ```
+W5: khi người dùng chỉ cần chép bản vẽ thì dùng `dwg_copy` (giữ nguyên mọi thứ); cần sửa tham số hoặc chuẩn TCVN thì `dwg_to_spec` rồi vẽ lại. Mất kích thước là `fail`.
 W1: báo cáo `*.bao_cao.json` cho trạng thái; `needs_review` thường do tỷ lệ khung tên khác tỷ lệ đo, kích thước lệch hình, hoặc chữ đã thành nét. Gửi người dùng ảnh `*.chong_hinh.png` kèm danh sách mục cần duyệt.
 Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
 
@@ -70,3 +76,4 @@ Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`sta
 - `references/W4_ve-tu-dong-tu-spec.md` – entity mở rộng, bảng kê, in STVPlot.
 - `references/W3_chuan-hoa-dwg-tcvn.md` – rà soát và sửa DWG có sẵn theo TCVN.
 - `references/W2_anh-scan-sang-dwg.md` – ảnh/scan → DWG (hai lượt, agent đọc chữ).
+- `references/W5_dwg-nguon.md` – DWG nguồn: hồ sơ, bản sao chính xác, đối chứng, trích spec.

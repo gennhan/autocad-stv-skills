@@ -1,5 +1,16 @@
 # Nhật ký thay đổi
 
+## 1.1.0-loA – 09/12/2026 (GĐ7 lô A: W5 DWG nguồn)
+Kế thừa luồng "Source DWG" của repo tham khảo (NOTICE.md), viết lại trên lõi chung.
+- `lib/dwg_profile.py` + `scripts/dwg_profile.py`: hồ sơ bản vẽ (JSON + Markdown làm prompt riêng): định danh, entity theo từng không gian và loại (kích thước tách theo kiểu), layer, block, kiểu chữ/dimstyle (đang dùng hay không, tính theo block thực sự được chèn), kích thước, chữ, bao hình (toàn bộ và phần hình học), khung + khung tên, phân loại, rủi ro.
+- `lib/dwg_compare.py` + `scripts/dwg_compare.py`: đối chứng hai bản vẽ, chế độ `chep` (giống hệt) và `dung_lai` (dựng lại/TCVN). Mất kích thước luôn là `fail`.
+- `scripts/dwg_copy.py`: bản sao chính xác bằng `CopyObjects` – model và **mọi layout** (thiết lập in qua `CopyFrom`, thứ tự tab, xóa layout thừa), tờ mới không dùng template, đích trùng tên thêm hậu tố thời gian; tự đối chứng.
+- `lib/dwg_spec.py` + `scripts/dwg_to_spec.py`: DWG/DXF → spec (line, polyline/bulge, spline, ellipse, text/TCVN3, mtext, 5 kiểu kích thước, hatch, mleader, gdt + leader, khung STV, nhám STV, block phân rã). Entity chưa ánh xạ vào mục cần duyệt. `--dung-lai` vẽ lại và đối chứng.
+- `lib/ky_hieu.parse_gdt`: đọc ngược nội dung TOLERANCE thành `frames`.
+- `lib/tcvn_audit.find_title_blocks`: nhận khung tên khi khung là block STV (góc khung trong theo lề chuẩn) – W3 cũng được lợi.
+- `draw_spec`: kích thước song song (ezdxf) ghi đúng dimtype 1 như AutoCAD; `run(session=...)` dùng lại phiên AutoCAD; backend COM đóng tài liệu sau khi lưu. `acad_link.new_document(use_default=False)`.
+- `references/W5_dwg-nguon.md`; SKILL.md thêm W5. 115 test offline (thêm `tests/test_w5.py`).
+
 ## 1.0.1 – 09/12/2026 (sửa ký hiệu nhám)
 - `roughness`: trị số (thuộc tính RA) căn phải sát nhánh dài. Trước đây căn trái nên trị số 4 ký tự trở lên (`12,5`, `Rz40`) đè lên nhánh dài.
 - `roughness` + `chung: true`: "(√)" thành block `STV_NHAM_NGOAC` (ngoặc là cung cao 3,5h, √ cùng cỡ ký hiệu chính), chèn cùng điểm, tỷ lệ, góc xoay với ký hiệu chính. Trước đây ngoặc là chữ cao 3,6·k (12,6 mm) nên cả cụm to và tràn sát nét khung.

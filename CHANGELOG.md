@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 1.1.0-loD – 09/12/2026 (GĐ7 lô D: tham số, block, AutoLISP, khối 3D)
+- `lib/bieu_thuc.py`: khối `params` và biểu thức `"=L-2*a"` ở mọi trường số (duyệt cây ast, không eval; + − × ÷ ** %, min max abs round sqrt, sin cos tan theo độ, asin acos atan atan2, pi); tham số tham chiếu nhau; chữ có `{ten}` (vd `"4 lỗ Ø{d}"`). `draw_spec --param L=200` vẽ lại khi đổi kích thước.
+- Ràng buộc mới `trong_bao` (entity nằm trong hộp hoặc trong một rectangle) và `khong_chong` (hình kín không chồng nhau).
+- `spec.blocks` + entity `insert` (tỷ lệ, góc, thuộc tính) cho cả hai backend; `dwg_to_spec` giữ block thành `blocks` + `insert` (mặc định; `--phan-ra-block` để phân rã như trước).
+- Entity `solid3d`: đùn (`chieu_cao`, `goc_vat`) hoặc xoay (`truc`, `goc`) biên dạng kín (`points` / `center`+`radius` / `ref`), cao độ `z`, phép `boolean` cộng/trừ/giao; backend COM và AutoLISP (backend dxf bỏ qua, cảnh báo). `the_tich_mong_doi` → kiểm thể tích. Mẫu `samples/tam_de_3d.json`: 119 304,0715 mm³ đúng như tính tay.
+- `lib/lisp.py` + `scripts/spec_to_lisp.py`: spec → AutoLISP tham số hóa (khối setq tham số, `stv:setup` TCVN với Arial nghiêng, block tĩnh bằng entmake, block của spec và hình học theo biểu thức, lệnh `STV_VE`); chữ ngoài ASCII ghi dạng mã U+XXXX của AutoCAD. `--chay` chạy .lsp trong phiên AutoCAD riêng (bắt lỗi LISP qua USERS1, TRUSTEDPATHS trả lại như cũ), vẽ cùng spec bằng `draw_spec --backend com` và đối chứng (cả thể tích khối 3D). `--param` đổi giá trị mặc định.
+- Mẫu `samples/tam_de_tham_so.json`. 146 test offline (thêm `tests/test_lo_d.py`, test block khứ hồi).
+
 ## 1.1.0-loC – 09/12/2026 (GĐ7 lô C: ảnh/PDF tổng quát, spec v2, cờ draw_spec)
 - `image/preflight.gate` + `scripts/kiem_anh.py`: cửa kiểm đầu vào theo profile (strict-dimensioned thiếu đơn vị hoặc mốc → `blocked`; hybrid thiếu → cần duyệt), cạnh ngắn tối thiểu, tương phản (độ lệch chuẩn), độ nét, giống tờ giấy, xoay EXIF, khung. W2 gọi trước khi dựng (`--profile`, `--don-vi`, `--neo`, `--canh-ngan-min`).
 - W2 `--che-do tu-do` (`image/trace_tu_do.py`): ảnh bất kỳ không cần khung – cực tính tự nhận (nét sáng nền tối của ảnh chụp màn hình CAD), Hough bắt ngang/đứng và gộp đoạn, đường tròn, đường viền tự do → polyline; `--mm-px` hoặc unitless; chồng hình raster.

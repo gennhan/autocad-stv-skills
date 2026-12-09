@@ -1,0 +1,33 @@
+{
+  "schema": "stv.dwg/1.0",
+  "metadata": {
+    "title": "Tấm đế mẫu – kiểm tra draw_spec",
+    "units": "mm",
+    "profile": "thiet-ke",
+    "kho_giay": "A4",
+    "nguon": "Mẫu tổng hợp, không lấy từ bản vẽ khách hàng"
+  },
+  "entities": [
+    {"id": "bao", "type": "rectangle", "p1": [0, 0], "p2": [120, 60], "evidence_level": "known"},
+    {"id": "lo-trai", "type": "circle", "center": [30, 30], "radius": 6, "evidence_level": "known"},
+    {"id": "lo-phai", "type": "circle", "center": [90, 30], "radius": 6, "evidence_level": "known"},
+    {"id": "tam-trai", "type": "center_mark", "center": [30, 30], "radius": 6},
+    {"id": "tam-phai", "type": "center_mark", "center": [90, 30], "radius": 6},
+    {"id": "truc", "type": "line", "layer": "Duong tam", "start": [-5, 30], "end": [125, 30]},
+    {"id": "vat", "type": "polyline", "points": [[110, 60], [120, 50]], "evidence_level": "known"},
+    {"id": "cung", "type": "arc", "center": [60, 60], "radius": 15, "start_angle": 180, "end_angle": 360},
+    {"id": "kt-dai", "type": "linear_dimension", "p1": [0, 0], "p2": [120, 0], "dimline": [60, -12], "text": "120"},
+    {"id": "kt-cao", "type": "linear_dimension", "p1": [0, 0], "p2": [0, 60], "dimline": [-12, 30], "angle": 90},
+    {"id": "kt-buoc", "type": "linear_dimension", "p1": [30, 30], "p2": [90, 30], "dimline": [60, 75], "text": "60"},
+    {"id": "kt-lo", "type": "diameter_dimension", "center": [30, 30], "chord": [34.242641, 34.242641], "text": "Ø12"},
+    {"id": "kt-cung", "type": "radial_dimension", "center": [60, 60], "chord": [70.606602, 49.393398], "text": "R15"},
+    {"id": "kt-vat", "type": "aligned_dimension", "p1": [110, 60], "p2": [120, 50], "dimline": [122, 62]},
+    {"id": "ghi-chu", "type": "text", "point": [0, 85], "text": "Tấm đế – thép CT3, dày 10", "height": 3.5},
+    {"id": "yc", "type": "mtext", "point": [0, -25], "width": 120, "text": "Yêu cầu kỹ thuật: cạnh sắc vát 0,5×45°", "height": 2.5}
+  ],
+  "constraints": [
+    {"id": "buoc-lo", "type": "sum", "terms": [30, 60, 30], "expected": "bao.width", "absolute_tolerance": 0.01},
+    {"id": "lo-bang-nhau", "type": "equal_radius", "entities": ["lo-trai", "lo-phai"]}
+  ],
+  "validation": {"required_layers": ["Net dam", "Kich thuoc", "Duong tam"]}
+}

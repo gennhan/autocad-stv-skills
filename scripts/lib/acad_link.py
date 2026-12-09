@@ -1,0 +1,299 @@
+# -*- coding: utf-8 -*-
+"""Kết nối AutoCAD (references/R3_ket-noi-autocad.md).
+
+Hai backend:
+- "mcp": cầu nối nodal-acad (người dùng bật bằng lệnh NODALMCPSTART trong phiên AutoCAD). Gọi qua
+  Nodal.AcadMcp.Server.exe call <tool> @args.json.
+- "com": pywin32. Mặc định MỞ PHIÊN AUTOCAD RIÊNG theo ProgID của phiên bản trong config; chỉ gắn vào
+  phiên đang mở khi được yêu cầu (attach=True), để không đụng bản vẽ người dùng đang làm.
+
+Quy tắc: chỉ thử lại khi AutoCAD báo bận (RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER);
+mọi lỗi khác báo ngay."""
+import json
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from . import config
+
+RPC_E_CALL_REJECTED = -2147418111        # 0x80010001
+RPC_E_SERVERCALL_RETRYLATER = -2147417846  # 0x8001010A
+BUSY_HRESULTS = {RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER}
+AC2018_DWG = 64
+AC2018_DXF = 65
+AC2018_DWT = 66
+SAVE_TYPES = {".dwg": AC2018_DWG, ".dxf": AC2018_DXF, ".dwt": AC2018_DWT}
+
+
+class AcadError(RuntimeError):
+    pass
+
+
+# ---------------------------------------------------------------- COM
+
+def _com():
+    try:
+        import pythoncom
+        import pywintypes
+        import win32com.client
+    except ImportError as exc:
+        raise AcadError("Thiếu pywin32: py -3.14 -m pip install --user pywin32") from exc
+    return pythoncom, pywintypes, win32com.client
+
+
+def is_busy(exc):
+    _, pywintypes, _ = _com()
+    if not isinstance(exc, pywintypes.com_error):
+        return False
+    hr = exc.args[0] if exc.args else None
+    info = exc.args[2] if len(exc.args) > 2 else None
+    scode = info[5] if isinstance(info, tuple) and len(info) > 5 else None
+    return hr in BUSY_HRESULTS or scode in BUSY_HRESULTS
+
+
+def com_retry(action, timeout=30.0, delay=0.3):
+    """Gọi action(); thử lại trong `timeout` giây chỉ khi AutoCAD bận."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return action()
+        except Exception as exc:
+            if not is_busy(exc) or time.monotonic() > deadline:
+                raise
+            time.sleep(delay)
+
+
+def point(p):
+    pythoncom, _, client = _com()
+    v = [float(c) for c in p] + [0.0] * (3 - len(p))
+    return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, tuple(v[:3]))
+
+
+def doubles(values):
+    pythoncom, _, client = _com()
+    return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, tuple(float(v) for v in values))
+
+
+class ComSession:
+    """Phiên COM. Dùng `with ComSession() as s:`; phiên tự mở thì tự đóng khi thoát (trừ keep_open=True)."""
+
+    def __init__(self, version=None, attach=None, visible=None, keep_open=False, start_timeout=180.0):
+        cfg = config.site()["autocad"]
+        self.version, info = config.acad_version(version)
+        self.progid = info["progid"]
+        self.attach = cfg.get("gan_phien_dang_mo", False) if attach is None else attach
+        self.visible = cfg.get("hien_cua_so", True) if visible is None else visible
+        self.keep_open = keep_open
+        self.start_timeout = start_timeout
+        self.acad = None
+        self.created = False
+        self.pid = None
+        self._opened = []
+
+    def __enter__(self):
+        return self.connect()
+
+    def __exit__(self, *exc):
+        self.close(quit_app=not self.keep_open)
+
+    def connect(self):
+        pythoncom, _, client = _com()
+        pythoncom.CoInitialize()
+        if self.attach:
+            try:
+                self.acad = client.GetActiveObject(self.progid)
+            except Exception as exc:
+                raise AcadError(f"Không có phiên AutoCAD {self.version} ({self.progid}) đang chạy để gắn vào") from exc
+        else:
+            try:
+                self.acad = client.DispatchEx(self.progid)
+            except Exception as exc:
+                raise AcadError(f"Không khởi động được AutoCAD {self.version} ({self.progid}): {exc}. "
+                                "Kiểm bản cài và ProgID trong config/site.local.json") from exc
+            self.created = True
+        self.pid = self._pid()
+        try:
+            self._wait_ready()
+        except Exception:
+            self.close(exit_timeout=10)  # __exit__ không chạy khi __enter__ lỗi: tự dọn phiên vừa mở
+            raise
+        self.pid = self.pid or self._pid()
+        try:
+            self.acad.Visible = self.visible
+        except Exception:
+            pass
+        return self
+
+    def _wait_ready(self):
+        """Chờ AutoCAD sẵn sàng (khởi động lâu, trang Start làm Documents chưa đọc được)."""
+        deadline = time.monotonic() + self.start_timeout
+        last = None
+        while time.monotonic() < deadline:
+            try:
+                self.acad.Documents.Count
+                if self.acad.GetAcadState().IsQuiescent:
+                    return
+            except Exception as exc:
+                last = exc
+            time.sleep(1.0)
+        raise AcadError(f"AutoCAD {self.version} không sẵn sàng sau {self.start_timeout:.0f} s: {last}")
+
+    def new_document(self, template=""):
+        tpl = template or config.expand(config.site()["autocad"].get("template_dwt", ""))
+        doc = com_retry(lambda: self.acad.Documents.Add(tpl) if tpl else self.acad.Documents.Add())
+        self._opened.append(doc)
+        return doc
+
+    def open(self, path, read_only=False):
+        """Mở bản vẽ; một số bản AutoCAD trả proxy thay vì document → tìm lại theo FullName."""
+        full = str(Path(path).resolve())
+        for i in range(com_retry(lambda: self.acad.Documents.Count)):
+            d = com_retry(lambda i=i: self.acad.Documents.Item(i))
+            if os.path.normcase(d.FullName) == os.path.normcase(full):
+                return d
+        res = com_retry(lambda: self.acad.Documents.Open(full, read_only))
+        doc = res
+        try:
+            res.ModelSpace
+        except Exception:
+            doc = None
+        if doc is None or os.path.normcase(doc.FullName) != os.path.normcase(full):
+            doc = com_retry(lambda: self.acad.ActiveDocument)
+        if os.path.normcase(doc.FullName) != os.path.normcase(full):
+            raise AcadError(f"Mở {full} nhưng tài liệu hiện hành là {doc.FullName}")
+        self._opened.append(doc)
+        return doc
+
+    def save_as(self, doc, path, fmt=None):
+        """Lưu DWG/DXF/DWT bản 2018 theo đuôi file."""
+        out = Path(path).resolve()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if fmt is None:
+            fmt = SAVE_TYPES.get(out.suffix.lower(), AC2018_DWG)
+        com_retry(lambda: doc.SaveAs(str(out), fmt))
+        return out
+
+    def convert(self, src, dst):
+        """Mở src (DXF/DWG), lưu thành dst, đóng lại."""
+        doc = self.open(src, read_only=True)
+        try:
+            return self.save_as(doc, dst)
+        finally:
+            self.close_doc(doc)
+
+    def close_doc(self, doc, save=False):
+        try:
+            com_retry(lambda: doc.Close(save))
+        except Exception:
+            pass
+        if doc in self._opened:
+            self._opened.remove(doc)
+
+    def _pid(self):
+        try:
+            import win32process
+            return win32process.GetWindowThreadProcessId(self.acad.HWND)[1]
+        except Exception:
+            return None
+
+    def close(self, quit_app=True, exit_timeout=60.0):
+        """Đóng tài liệu đã mở; phiên tự mở thì Quit và chờ tiến trình thoát hẳn.
+        Quit hay bị từ chối khi AutoCAD còn bận đóng tài liệu → thử lại; vẫn còn sống thì taskkill theo PID
+        của chính phiên này (không bao giờ đụng phiên người dùng)."""
+        if self.acad is None:
+            return
+        if self.created:
+            for doc in list(self._opened):
+                self.close_doc(doc)
+            if quit_app:
+                try:
+                    com_retry(self.acad.Quit, timeout=20)
+                except Exception:
+                    pass
+                self.acad = None
+                if self.pid and not _wait_exit(self.pid, exit_timeout):
+                    subprocess.run(["taskkill", "/PID", str(self.pid)], capture_output=True)
+                    if not _wait_exit(self.pid, 15):
+                        subprocess.run(["taskkill", "/F", "/PID", str(self.pid)], capture_output=True)
+        self.acad = None
+
+
+def _alive(pid):
+    r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    return str(pid) in r.stdout
+
+
+def _wait_exit(pid, timeout):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(1.0)
+    return False
+
+
+# ---------------------------------------------------------------- MCP (nodal-acad)
+
+def nodal_exe():
+    return Path(config.expand(config.site()["autocad"].get("nodal_server_exe", "")))
+
+
+def mcp_available(timeout=15):
+    exe = nodal_exe()
+    if not exe.is_file():
+        return False
+    try:
+        r = subprocess.run([str(exe), "ping"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
+def mcp_call(tool, args=None, timeout=120):
+    """Gọi một tool nodal-acad. Mã thoát: 0 chạy được, 1 tool báo lỗi, 2 không tới được AutoCAD."""
+    exe = nodal_exe()
+    if not exe.is_file():
+        raise AcadError(f"Không thấy Nodal.AcadMcp.Server.exe tại {exe}")
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+        json.dump(args or {}, f, ensure_ascii=False)
+        arg_file = f.name
+    try:
+        r = subprocess.run([str(exe), "call", tool, "@" + arg_file, "--timeout", str(timeout)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=timeout + 30)
+    finally:
+        os.unlink(arg_file)
+    if r.returncode == 2:
+        raise AcadError("Cầu nối nodal-acad chưa bật: gõ NODALMCPSTART trong AutoCAD. " + r.stdout.strip())
+    try:
+        reply = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        reply = {"raw": r.stdout.strip()}
+    if r.returncode != 0:
+        raise AcadError(f"nodal-acad {tool} báo lỗi: {reply}")
+    return reply
+
+
+# ---------------------------------------------------------------- chọn backend
+
+def com_available():
+    try:
+        _com()
+        return True
+    except AcadError:
+        return False
+
+
+def choose_backend(prefer=None):
+    """'mcp' | 'com' theo thứ tự ưu tiên trong config (hoặc prefer). Không có backend nào → AcadError."""
+    order = [prefer] if prefer else config.site()["autocad"].get("backend_uu_tien", ["mcp", "com"])
+    for b in order:
+        if b == "mcp" and mcp_available():
+            return "mcp"
+        if b == "com" and com_available():
+            return "com"
+    raise AcadError(f"Không có backend AutoCAD khả dụng trong {order}")

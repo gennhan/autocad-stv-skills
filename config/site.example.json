@@ -1,0 +1,21 @@
+{
+  "_ghi_chu": "Cấu hình theo máy. Chép thành config/site.local.json (không đưa lên Git) rồi sửa. Script đọc site.local.json nếu có, không thì đọc file này.",
+  "autocad": {
+    "phien_ban_mac_dinh": "2027",
+    "phien_ban": {
+      "2027": {"progid": "AutoCAD.Application.26", "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2027\\acad.exe"},
+      "2020": {"progid": "AutoCAD.Application.23", "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2020\\acad.exe",
+               "_ghi_chu": "Máy GENNHAN01 (09/12/2026): ProgID còn trong registry nhưng acad.exe 2020 đã gỡ → 'Class not registered'."}
+    },
+    "backend_uu_tien": ["mcp", "com"],
+    "gan_phien_dang_mo": false,
+    "hien_cua_so": true,
+    "template_dwt": "",
+    "nodal_server_exe": "%LOCALAPPDATA%\\Nodal.AcadMcp\\server\\Nodal.AcadMcp.Server.exe"
+  },
+  "ban_ve": {
+    "kho_giay_mac_dinh": "A3",
+    "don_vi": "mm"
+  },
+  "python": "py -3.14"
+}

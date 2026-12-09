@@ -1,0 +1,66 @@
+{
+  "_ghi_chu": "Thiết lập CAD (layer, nét, chữ, kiểu kích thước) để bản vẽ AutoCAD theo TCVN. Chỉ là ánh xạ cài đặt phần mềm; trị số gốc nằm ở standards/ (STV Mechanical Standard). Mục [KN] là kinh nghiệm thông dụng, không trích từ tiêu chuẩn: được dùng nhưng phải báo cho người dùng. Sửa trị số tiêu chuẩn ở standards/, không sửa ở đây.",
+  "phien_ban": "1.0",
+  "nhom_net": {
+    "_nguon": "standards/references/C_trinh-bay-ban-ve/C02_ti-le-net-ve-chu-viet.md §2.2 (ISO 128-24, nhóm ưu tiên 0,5 và 0,7)",
+    "0.5": {"dam": 0.5, "manh": 0.25, "lineweight_dam": 50, "lineweight_manh": 25},
+    "0.7": {"dam": 0.7, "manh": 0.35, "lineweight_dam": 70, "lineweight_manh": 35},
+    "theo_kho_giay": {"A4": "0.5", "A3": "0.5", "A2": "0.7", "A1": "0.7", "A0": "0.7"}
+  },
+  "linetype_file": "acadiso.lin",
+  "linetypes": {
+    "_nguon": "Mẫu nét ISO 128 trong acadiso.lin của AutoCAD (định nghĩa cho bề rộng bút 1,0 mm). Dùng khi ghi DXF không có AutoCAD.",
+    "ACAD_ISO02W100": {"mo_ta": "ISO dash __ __ __", "mau": [12.0, -3.0]},
+    "ACAD_ISO04W100": {"mo_ta": "ISO long-dash dot ____ . ____", "mau": [24.0, -3.0, 0.5, -3.0]},
+    "ACAD_ISO05W100": {"mo_ta": "ISO long-dash double-dot ____ .. ____", "mau": [24.0, -3.0, 0.5, -3.0, 0.5, -3.0]}
+  },
+  "ltscale": {
+    "_kn": "[KN] LTSCALE = bề rộng nét đậm của nhóm (0,5 → gạch nét đứt 6 mm, khe 1,5 mm), nằm trong khoảng gạch 2–8 mm / khe 1–2 mm thường dùng. C02 §2.3 chỉ cho tỉ lệ chiều dài phần tử theo d. Bản vẽ trong model space ở tỉ lệ 1:k thì nhân thêm k (xử lý ở GĐ3).",
+    "theo": "dam"
+  },
+  "layers": {
+    "_nguon": "Tên layer theo standards/config/site.example.json (inventor.layer); loại nét theo C02 §2.1. Màu là [KN].",
+    "Net dam":      {"net": "dam",  "linetype": "Continuous",     "color": 7, "iso": "01.2", "dung_cho": "cạnh thấy, đường bao thấy"},
+    "Net manh":     {"net": "manh", "linetype": "Continuous",     "color": 3, "iso": "01.1", "dung_cho": "giao tuyến tưởng tượng, chân ren, đường bao mặt cắt chập"},
+    "Net khuat":    {"net": "manh", "linetype": "ACAD_ISO02W100", "color": 6, "iso": "02.1", "dung_cho": "cạnh khuất, đường bao khuất"},
+    "Duong tam":    {"net": "manh", "linetype": "ACAD_ISO04W100", "color": 1, "iso": "04.1", "dung_cho": "đường tâm, trục đối xứng"},
+    "Net hai cham": {"net": "manh", "linetype": "ACAD_ISO05W100", "color": 5, "iso": "05.1", "dung_cho": "chi tiết lân cận, vị trí giới hạn"},
+    "Net cat":      {"net": "dam",  "linetype": "Continuous",     "color": 7, "iso": "C03",  "dung_cho": "vết mặt phẳng cắt (đoạn đậm ngắn)"},
+    "Mat cat":      {"net": "manh", "linetype": "Continuous",     "color": 8, "iso": "01.1", "dung_cho": "gạch mặt cắt"},
+    "Kich thuoc":   {"net": "manh", "linetype": "Continuous",     "color": 2, "iso": "01.1", "dung_cho": "đường kích thước, đường gióng, chữ số kích thước"},
+    "Chu":          {"net": "manh", "linetype": "Continuous",     "color": 2, "iso": "01.1", "dung_cho": "chữ, ghi chú, đường dẫn"},
+    "Khung ten":    {"net": "dam",  "linetype": "Continuous",     "color": 7, "iso": "01.2", "dung_cho": "khung bản vẽ, khung tên"},
+    "Phu tro":      {"net": "manh", "linetype": "Continuous",     "color": 9, "iso": "-",    "dung_cho": "dựng hình phụ (không in)", "in": false},
+    "Gia dinh":     {"net": "manh", "linetype": "Continuous",     "color": 1, "iso": "-",    "dung_cho": "nét suy đoán chờ duyệt (không in)", "in": false}
+  },
+  "layer_mac_dinh_theo_loai": {
+    "line": "Net dam", "polyline": "Net dam", "rectangle": "Net dam", "circle": "Net dam", "arc": "Net dam",
+    "center_mark": "Duong tam",
+    "text": "Chu", "mtext": "Chu",
+    "linear_dimension": "Kich thuoc", "aligned_dimension": "Kich thuoc",
+    "radial_dimension": "Kich thuoc", "diameter_dimension": "Kich thuoc"
+  },
+  "text_style": {
+    "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Font Arial là [KN] vì máy không có ISOCPEUR.",
+    "ten": "TCVN",
+    "font_file": "arial.ttf",
+    "typeface": "Arial",
+    "kho_chu_mac_dinh": 3.5,
+    "day_kho_chu": [1.8, 2.5, 3.5, 5, 7, 10, 14, 20]
+  },
+  "dim_style": {
+    "_nguon": "C04 §2–3: mũi tên kín ≈ 30°, đường gióng kẻ quá đường kích thước 2–3 lần chiều rộng nét đậm, chữ số ≥ 2,5 mm đặt song song và phía trên đường kích thước; dấu thập phân phẩy (C02/C04 §9).",
+    "ten": "TCVN",
+    "mui_ten_block": "_TCVN30",
+    "goc_mui_ten_do": 30,
+    "kho_chu": 3.5,
+    "dimexe_he_so_net_dam": 3,
+    "dimasz_he_so_net_dam": 6,
+    "dimgap": 1.0,
+    "dimexo": 0.0,
+    "dimdec": 2,
+    "dimzin": 8,
+    "dimdsep": ",",
+    "_kn": ["dimasz_he_so_net_dam = 6 (C04 chỉ nói 'tỉ lệ với chiều rộng nét đậm')", "dimgap = 1,0", "dimexo = 0 (đường gióng bắt đầu từ đường bao)", "dimdec = 2 kèm dimzin = 8 (bỏ số 0 thừa)"]
+  }
+}

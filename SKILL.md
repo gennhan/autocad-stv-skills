@@ -1,0 +1,54 @@
+---
+name: autocad-stv
+description: AutoCAD STV Skills – dựng và chuẩn hóa bản vẽ AutoCAD (DWG/DXF) theo TCVN cho cơ khí. Vẽ bản vẽ 2D từ đặc tả JSON (spec stv.dwg), tạo template/layer/nét/kiểu chữ/kiểu kích thước TCVN (mũi tên 30°, dấu phẩy thập phân), kiểm cấu trúc DWG, giải mã chữ TCVN3 (.VnTime, VN*.SHX) sang Unicode; đang mở rộng sang dựng lại DWG từ PDF vector, từ ảnh/scan, và rà soát – sửa DWG có sẵn theo TCVN. Điều khiển AutoCAD qua nodal-acad MCP hoặc COM (pywin32) trên phiên riêng. Dùng khi người dùng nói tới AutoCAD, DWG, DXF, vẽ lại bản vẽ, PDF to DWG, redraw, image to CAD, layer TCVN, dimstyle, khung tên, template .dwt. Không dùng cho mô hình 3D Inventor/SolidWorks (dùng skill của phần mềm đó).
+---
+
+# AutoCAD STV Skills
+
+Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thước, khung tên, dung sai…) lấy từ **STV Mechanical Standard** nhúng ở `standards/` (đọc `standards/SKILL.md` khi cần tra). Mọi đường dẫn dưới đây tính từ thư mục chứa file này; dựng đường dẫn đầy đủ trước khi chạy script.
+
+## Nguyên tắc bắt buộc
+1. **Không đụng phiên AutoCAD người dùng đang làm việc.** Script mặc định mở phiên AutoCAD riêng rồi tự đóng. Chỉ dùng `--attach` khi người dùng yêu cầu. Không bao giờ ghi đè file nguồn: luôn ghi ra file mới.
+2. **Không ghi cứng trị số tiêu chuẩn trong code.** Thiết lập CAD nằm ở `data/tcvn_cad.json` (có trích nguồn tới `standards/`). Trị số gắn **[KN]** (kinh nghiệm) phải báo cho người dùng.
+3. **Mọi luồng hội tụ về một spec** `stv.dwg/1.0` → `scripts/draw_spec.py` → DXF/DWG chuẩn TCVN → `scripts/inspect_dwg.py` → báo cáo JSON. Kiểm spec trước khi mở AutoCAD.
+4. **Ghi rõ bằng chứng.** Mỗi trị số quan trọng có `evidence_level`: `known`, `scaled`, `inferred`, `unreadable`. Không im lặng chọn giữa hai số mâu thuẫn: đưa vào `needs_review`.
+5. **Kết luận theo trạng thái** của báo cáo: `pass`, `pass_with_warnings`, `needs_review`, `blocked`, `fail` (`references/R2_nghiem-thu.md`). Báo đúng trạng thái, kể cả khi không đạt.
+6. Kích thước giữ trị số đo (`<>`). Chỉ ghi đè chữ khi chữ khác hình, và việc ghi đè phải được báo.
+
+## Chọn luồng
+| Việc người dùng cần | Luồng | Trạng thái |
+|---|---|---|
+| Vẽ bản vẽ 2D từ thông số/đặc tả | W4 – `draw_spec.py` | Cơ bản dùng được (GĐ1). Khung tên, bảng kê, hatch, GD&T, nhám: GĐ3 |
+| Tạo template / áp layer, nét, dimstyle TCVN | `tcvn_setup.py` | Dùng được |
+| Kiểm cấu trúc một DWG | `inspect_dwg.py` | Dùng được |
+| Dựng DWG từ PDF vector | W1 | Đang xây (GĐ2), lõi là pdfparse |
+| Rà soát – sửa DWG có sẵn theo TCVN, chuyển chữ TCVN3 | W3 | Đang xây (GĐ4); `lib/tcvn3.py` đã có |
+| Dựng DWG từ ảnh/scan | W2 | Đang xây (GĐ5) |
+
+Luồng chưa xong: nói rõ với người dùng, không tự chế quy trình thay thế âm thầm.
+
+## Lệnh chính (Python 3.14: `py -3.14 -X utf8`)
+```
+scripts/validate_spec.py --spec spec.json [--profile thiet-ke] [--report r.json]
+scripts/draw_spec.py --spec spec.json --out ra.dxf                 # ezdxf, không cần AutoCAD
+scripts/draw_spec.py --spec spec.json --out ra.dwg                 # ezdxf + AutoCAD chuyển DXF→DWG
+scripts/draw_spec.py --spec spec.json --out ra.dwg --backend com   # vẽ trực tiếp trong AutoCAD
+scripts/draw_spec.py --spec spec.json --dry-run                    # chỉ kiểm, in thiết lập
+scripts/tcvn_setup.py --out STV_TCVN_A3.dwt --kho-giay A3 --com    # template TCVN
+scripts/tcvn_setup.py --in cu.dwg --out cu_tcvn.dwg --com          # áp thiết lập vào bản sao
+scripts/inspect_dwg.py --dwg ra.dwg --kho-giay A3 --report i.json
+```
+Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
+
+## Cài đặt môi trường (một lần)
+- `py -3.14 -m pip install --user pywin32 ezdxf opencv-python-headless pillow pytest` (PyMuPDF đã có).
+- Chép `config/site.example.json` → `config/site.local.json`, sửa phiên bản/ProgID AutoCAD nếu khác.
+- nodal-acad MCP (tùy chọn): người dùng gõ `NODALMCPSTART` trong AutoCAD để bật cầu nối.
+- Kiểm offline: `py -3.14 -X utf8 -m pytest -q tests`.
+
+## Tài liệu
+- `references/00_index.md` – mục lục.
+- `references/R1_spec-stv-dwg.md` – cấu trúc spec, entity, ràng buộc.
+- `references/R2_nghiem-thu.md` – profile, trạng thái, report contract.
+- `references/R3_ket-noi-autocad.md` – COM/MCP, lỗi thường gặp, dọn phiên.
+- `references/R4_anh-xa-tcvn-cad.md` – bảng layer, nét, chữ, dimstyle và nguồn.

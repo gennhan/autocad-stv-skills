@@ -8,7 +8,10 @@ File .lsp gồm:
 3. Block tĩnh (khung, khung tên, nhám, mũi tên) dựng bằng entmake từ chính định nghĩa ezdxf của skill.
 4. Block của spec (spec.blocks) và mọi entity hình học: tọa độ là biểu thức LISP của tham số (giữ tính tham số).
 5. Lệnh `C:STV_VE`.
-Ký hiệu (nhám, khung tên, bảng kê, bảng) đặt theo vị trí tham số; chữ kích thước ghi đè (nếu có) là chuỗi tĩnh.
+Ký hiệu (nhám, khung tên, bảng kê, bảng) đặt theo vị trí tham số. Tỷ lệ bản vẽ (metadata.drawing_scale) là biểu
+thức thì khung, khung tên, DIMSCALE/LTSCALE, cỡ ký hiệu và mũi tên leader đổi theo. Chữ có {tham số} (text, mtext,
+leader, thuộc tính khung tên/block, chữ kích thước ghi đè) ghép lại khi chạy bằng stv:fmt. Còn tĩnh: nội dung
+bảng/bảng kê.
 Chữ không phải ASCII ghi dạng \\U+XXXX để không phụ thuộc bảng mã khi AutoCAD đọc .lsp."""
 import math
 
@@ -65,9 +68,32 @@ class Gen:
         self.ts, self.ds = t["text_style"]["ten"], t["dim_style"]["ten"]
         self.text_h = t["text_style"]["kho_chu_mac_dinh"]
         self.scale = float(res["metadata"].get("drawing_scale", 1.0))
+        k_raw = raw["metadata"].get("drawing_scale", 1.0)
+        self.K = bt.to_lisp(k_raw) if bt.is_expr(k_raw) else None      # None: tỷ lệ là hằng số
+        self.pnames = set((raw.get("params") or {}).keys())
         self.values = None
         self.notes = []
         self.n = 0
+
+    def ks(self, x):
+        """x × tỷ lệ bản vẽ: số khi tỷ lệ là hằng, biểu thức LISP khi tỷ lệ là tham số."""
+        return bt._num(float(x) * self.scale) if self.K is None else f"(* {bt._num(float(x))} {self.K})"
+
+    def txt(self, raw_text, resolved):
+        """Chuỗi LISP của chữ: có {tham số} đã khai → (strcat … (stv:fmt p:x) …); không thì chuỗi tĩnh."""
+        refs = [m for m in bt.NAME_REF.finditer(raw_text)] if isinstance(raw_text, str) else []
+        refs = [m for m in refs if m.group(1) in self.pnames]
+        if not refs:
+            return s_(resolved)
+        parts, pos = [], 0
+        for m in refs:
+            if m.start() > pos:
+                parts.append(s_(raw_text[pos:m.start()]))
+            parts.append(f"(stv:fmt {bt.lisp_name(m.group(1))})")
+            pos = m.end()
+        if pos < len(raw_text):
+            parts.append(s_(raw_text[pos:]))
+        return f"(strcat {' '.join(parts)})"
 
     def var(self):
         self.n += 1
@@ -130,7 +156,8 @@ class Gen:
 
     def e_text(self, C, r, e):
         o = self.var()
-        out = [f"(setq {o} (vlax-invoke {C} 'AddText {s_(e['text'])} {P(r['point'])} {V(r.get('height', self.text_h))}))",
+        out = [f"(setq {o} (vlax-invoke {C} 'AddText {self.txt(r.get('text'), e['text'])} {P(r['point'])} "
+               f"{V(r.get('height', self.text_h))}))",
                f"(vla-put-stylename {o} {s_(e.get('text_style', self.ts))})"]
         if "rotation" in e:
             out.append(f"(vla-put-rotation {o} {RAD(r['rotation'])})")
@@ -144,7 +171,8 @@ class Gen:
 
     def e_mtext(self, C, r, e):
         o = self.var()
-        out = [f"(setq {o} (vlax-invoke {C} 'AddMText {P(r['point'])} {V(r['width'])} {s_(e['text'])}))",
+        out = [f"(setq {o} (vlax-invoke {C} 'AddMText {P(r['point'])} {V(r['width'])} "
+               f"{self.txt(r.get('text'), e['text'])}))",
                f"(vla-put-stylename {o} {s_(e.get('text_style', self.ts))})",
                f"(vla-put-height {o} {V(r.get('height', self.text_h))})"]
         if "rotation" in e:
@@ -172,7 +200,9 @@ class Gen:
             mk = f"(vlax-invoke {C} 'AddDimAngular {P(r['center'])} {P(r['p1'])} {P(r['p2'])} {P(r['dimline'])})"
         out = [f"(setq {o} {mk})"]
         if text != "<>":
-            out.append(f"(vla-put-textoverride {o} {s_(text)})")
+            # trị số đo còn là '<>' thì chữ tự đổi theo hình; chữ ghi đè nguyên văn có {tham số} thì ghép khi chạy
+            lit = self.txt(r.get("text"), text) if note else s_(text)
+            out.append(f"(vla-put-textoverride {o} {lit})")
         if "measure_factor" in e and t != "angular_dimension":
             out.append(f"(vla-put-linearscalefactor {o} {V(r['measure_factor'])})")
         for k in e.get("suppress", []):
@@ -204,7 +234,8 @@ class Gen:
                     f"(vla-delete {pl})"]
         if pat != "SOLID":
             import draw_spec as ds
-            out += [f"(vla-put-patternscale {h} {V(r.get('pattern_scale', ds.hatch_scale(self.scale)))})",
+            ps = V(r["pattern_scale"]) if "pattern_scale" in r else self.ks(ds.hatch_scale(1.0))
+            out += [f"(vla-put-patternscale {h} {ps})",
                     f"(vla-put-patternangle {h} {RAD(r.get('pattern_angle', 0))})"]
         return out + [f"(vla-evaluate {h})", self.put(h, e)]
 
@@ -220,17 +251,18 @@ class Gen:
                     f"(vla-put-endangle {o} {RAD(r.get('end_angle', 360))})"]
         return out + [self.put(o, e)]
 
-    def _mleader(self, C, r, e, content, arrow, size, underline):
+    def _mleader(self, C, r, e, content, arrow, size, underline, raw_content=None):
         o = self.var()
         v = self.values
         out = [f"(setq {o} (stv:mleader {C} {_flat3(r['points'])}))",
-               f"(vla-put-textstring {o} {s_(content)})", f"(vla-put-textstylename {o} {s_(self.ts)})",
-               f"(vla-put-textheight {o} {bt._num(size)})",
-               f"(vla-put-arrowheadsize {o} {bt._num(v['dimasz'] * self.scale)})"]
+               f"(vla-put-textstring {o} {self.txt(raw_content, content)})",
+               f"(vla-put-textstylename {o} {s_(self.ts)})",
+               f"(vla-put-textheight {o} {self.ks(size)})",
+               f"(vla-put-arrowheadsize {o} {self.ks(v['dimasz'])})"]
         out.append(f"(vla-put-arrowheadblock {o} {s_(arrow)})" if isinstance(arrow, str)
                    else f"(vla-put-arrowheadtype {o} {arrow})")
-        out += [f"(vla-put-landinggap {o} {bt._num(v['dimgap'] * self.scale)})",
-                f"(vla-put-dogleglength {o} {bt._num(float(e.get('gia', 0.0)) * self.scale)})"]
+        out += [f"(vla-put-landinggap {o} {self.ks(v['dimgap'])})",
+                f"(vla-put-dogleglength {o} {self.ks(float(e.get('gia', 0.0)))})"]
         if underline:
             out += [f"(vlax-put {o} 'TextLeftAttachmentType 8)", f"(vlax-put {o} 'TextRightAttachmentType 8)",
                     f"(vla-put-landinggap {o} 0.0)"]
@@ -238,19 +270,19 @@ class Gen:
 
     def e_mleader(self, C, r, e):
         arrow = {"mui_ten": config.tcvn_cad()["dim_style"]["mui_ten_block"], "cham": 11, "khong": 19}[e.get("dau", "mui_ten")]
-        return self._mleader(C, r, e, str(e["text"]), arrow, float(e.get("height", self.text_h)) * self.scale,
-                             bool(e.get("gach")))
+        return self._mleader(C, r, e, str(e["text"]), arrow, float(e.get("height", self.text_h)),
+                             bool(e.get("gach")), r.get("text"))
 
     def e_balloon(self, C, r, e):
         import draw_spec as ds
         arrow = {"cham": 11, "mui_ten": config.tcvn_cad()["dim_style"]["mui_ten_block"]}[e.get("dau", "cham")]
-        return self._mleader(C, r, e, str(e["number"]), arrow, float(e.get("height", ds.BALLOON_H)) * self.scale, True)
+        return self._mleader(C, r, e, str(e["number"]), arrow, float(e.get("height", ds.BALLOON_H)), True)
 
     def _insert(self, C, name, pt_lisp, sx, sy, rot_lisp, attribs, e, widths=None):
         o = self.var()
         out = [f"(setq {o} (vlax-invoke {C} 'InsertBlock {pt_lisp} {s_(name)} {sx} {sy} 1.0 {rot_lisp}))"]
         if attribs:
-            pairs = " ".join(f"(cons {s_(k)} {s_(v)})" for k, v in attribs.items())
+            pairs = " ".join(f"(cons {s_(k)} {v[1] if isinstance(v, tuple) else s_(v)})" for k, v in attribs.items())
             out.append(f"(stv:attribs {o} (list {pairs}))")
         if widths:
             pairs = " ".join(f"(cons {s_(k)} {bt._num(w)})" for k, w in widths.items() if abs(w - 1.0) > 1e-9)
@@ -259,7 +291,7 @@ class Gen:
         return out + [self.put(o, e)]
 
     def e_roughness(self, C, r, e):
-        k = bt._num(self.text_h * self.scale)
+        k = self.ks(self.text_h)
         rot = RAD(r.get("rotation", 0))
         out = self._insert(C, ky_hieu.NHAM_BLOCKS[e.get("kieu", "cat_got")], P(r["point"]), k, k, rot,
                            {"RA": str(e.get("value", ""))}, e)
@@ -281,8 +313,14 @@ class Gen:
     def e_insert(self, C, r, e):
         s = r.get("scale", 1.0)
         sx, sy = (s[0], s[1] if len(s) > 1 else s[0]) if isinstance(s, list) else (s, s)
-        return self._insert(C, e["name"], P(r["point"]), V(sx), V(sy), RAD(r.get("rotation", 0)),
-                            {k: str(v) for k, v in (e.get("attribs") or {}).items()}, e)
+        ra = r.get("attribs") or {}
+        att = {k: self._attr(ra.get(k), str(v)) for k, v in (e.get("attribs") or {}).items()}
+        return self._insert(C, e["name"], P(r["point"]), V(sx), V(sy), RAD(r.get("rotation", 0)), att, e)
+
+    def _attr(self, raw_v, val):
+        """Giá trị thuộc tính: chuỗi tĩnh, hoặc ('lisp', (strcat …)) khi có {tham số}."""
+        lit = self.txt(raw_v, val)
+        return ("lisp", lit) if lit.startswith("(strcat") else val
 
     def e_table(self, C, r, e):
         import draw_spec as ds
@@ -345,9 +383,15 @@ class Gen:
         vals.update({kk: str(v) for kk, v in (kh.get("thuoc_tinh") or {}).items()})
         vals = khung.insert_values(kh["mau"], vals, kh.get("mac_dinh", True))
         wf = khung.fit_widths(kh["mau"], vals)
-        kk = bt._num(k)
-        pf = f"(list (+ {V(gx)} {bt._num(W * k)}) {V(gy)} 0.0)"
-        pt = f"(list (+ {V(gx)} {bt._num((W - le['phai']) * k)}) (+ {V(gy)} {bt._num(le['duoi'] * k)}) 0.0)"
+        # chữ khung tên có {tham số} (vd ty_le "1:{k}") ghép lại khi chạy
+        vraw = khung.values_from_title(self.raw["metadata"].get("title_block"), kh["mau"])
+        vraw.update({t: str(v) for t, v in (kh_raw.get("thuoc_tinh") or {}).items()})
+        vals = {t: self._attr(vraw.get(t), v) for t, v in vals.items()}
+        # tỷ lệ chèn = drawing_scale; là biểu thức thì khung đổi theo tham số
+        kk = self.K if self.K is not None else bt._num(k)
+        ks = self.ks
+        pf = f"(list (+ {V(gx)} {ks(W)}) {V(gy)} 0.0)"
+        pt = f"(list (+ {V(gx)} {ks(W - le['phai'])}) (+ {V(gy)} {ks(le['duoi'])}) 0.0)"
         lay = {"layer": khung.LAYER_DAM}
         return (self._insert(C, fname, pf, kk, kk, "0.0", None, lay)
                 + self._insert(C, tbname, pt, kk, kk, "0.0", vals, lay, wf))
@@ -444,6 +488,11 @@ def static_blocks(doc, skip):
 
 HELPERS = r'''(vl-load-com)
 (defun stv:tan (x) (/ (sin x) (cos x)))
+(defun stv:fmt (x / s)
+  ;; number in drawing text like bieu_thuc.fmt: 4 decimals, no trailing zeros, decimal comma (TCVN)
+  (setq s (rtos x 2 4))
+  (if (vl-string-search "." s) (setq s (vl-string-right-trim "." (vl-string-right-trim "0" s))))
+  (vl-string-translate "." "," s))
 (defun stv:asin (x) (atan x (sqrt (- 1.0 (* x x)))))
 (defun stv:acos (x) (atan (sqrt (- 1.0 (* x x))) x))
 (defun stv:atan (x) (atan x))
@@ -506,9 +555,13 @@ def generate(raw, res, dxf_doc, source_name="spec"):
     sysvars = {"DIMTXT": v["dimtxt"], "DIMASZ": v["dimasz"], "DIMEXE": v["dimexe"], "DIMEXO": v["dimexo"],
                "DIMGAP": v["dimgap"], "DIMTAD": 1, "DIMTIH": 0, "DIMTOH": 0, "DIMDEC": v["dimdec"],
                "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMTXSTY": t["text_style"]["ten"], "DIMLUNIT": 2,
-               "DIMSCALE": g.scale, "DIMBLK": ds["mui_ten_block"], "INSUNITS": specmod.UNITS.get(meta.get("units", "mm"), 4),
-               "MEASUREMENT": 1, "LTSCALE": v["ltscale"] * g.scale, "PSLTSCALE": 1, "LWDISPLAY": 1}
+               "DIMSCALE": g.ks(1.0), "DIMBLK": ds["mui_ten_block"], "INSUNITS": specmod.UNITS.get(meta.get("units", "mm"), 4),
+               "MEASUREMENT": 1, "LTSCALE": g.ks(v["ltscale"]), "PSLTSCALE": 1, "LWDISPLAY": 1}
+    lisp_vals = {"DIMSCALE", "LTSCALE"}                  # đã là mã LISP (số hoặc biểu thức của tỷ lệ)
     for k, val in sysvars.items():
+        if k in lisp_vals:
+            S.append(f"  (setvar {s_(k)} {val})")
+            continue
         S.append(f"  (setvar {s_(k)} {s_(val) if isinstance(val, str) else (val if isinstance(val, int) else bt._num(val))})")
     S += [f"  (setq ds (vla-add (vla-get-dimstyles doc) {s_(ds['ten'])}))", "  (vla-copyfrom ds doc)",
           "  (vla-put-activedimstyle doc ds)", "  (vla-put-activetextstyle doc st)", "  (princ))"]

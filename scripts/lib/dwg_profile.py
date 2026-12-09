@@ -139,11 +139,12 @@ def profile(doc, src=None, via_acad=False):
     layers = {l.dxf.name: {"color": l.dxf.get("color", 7), "linetype": l.dxf.get("linetype", "Continuous"),
                            "lineweight": l.dxf.get("lineweight", -3), "plot": bool(l.dxf.get("plot", 1)),
                            "so_entity": by_layer.get(l.dxf.name, 0)} for l in doc.layers}
+    linetypes = sorted(lt.dxf.name for lt in doc.linetypes)
     frames = tcvn_audit.find_frames(doc)
     tbs = tcvn_audit.find_title_blocks(doc, frames) if frames else []
     tcvn3_texts = sum(1 for t in texts if tcvn3.looks_tcvn3(t))
     pr = {"dinh_danh": info, "khong_gian": spaces, "layer": layers, "block": blocks, "kieu_chu": styles,
-          "dimstyle": dimstyles, "kich_thuoc": dims,
+          "dimstyle": dimstyles, "linetype": linetypes, "kich_thuoc": dims,
           "chu": {"so_dong": len(texts), "nghi_tcvn3": tcvn3_texts, "noi_dung": sorted(Counter(texts).items())},
           "khung": [{k: f[k] for k in ("kho", "huong", "k", "giay", "nguon")} for f in frames],
           "khung_ten": tbs}

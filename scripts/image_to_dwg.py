@@ -3,7 +3,8 @@
 
 Trình tự: preflight (chất lượng, khung, khổ giấy, nắn phối cảnh) → vector hóa nét → spec stv.dwg/1.0 (profile
 visual-trace) → draw_spec → chồng hình raster. Chữ KHÔNG tự OCR: script cắt từng vùng chữ ra ảnh, agent đọc rồi ghi
-chu.json ({"T001": "Ø20", "T002": {"text": "1:2", "evidence": "known"}}) và chạy lại với --chu.
+chu.json ({"T001": "Ø20", "T002": {"text": "1:2", "evidence": "known"}}) và chạy lại với --chu. Vùng không phải chữ
+(đường dẫn, mũi tên, ký hiệu bị nhận nhầm): ghi "" → mực trả lại cho bước đồ nét; vết bẩn cần bỏ: {"bo": true}.
 
   py -3.14 -X utf8 scripts/image_to_dwg.py --anh scan.png --out outputs/scan.dxf [--kho A3] [--ty-le 1:2]
         [--chu chu.json] [--khung mau] [--trang 3 (PDF)] [--px-mm 10]
@@ -52,6 +53,12 @@ def run(src, out, kho=None, ty_le=None, texts=None, khung_mau=False, page=1, px_
     cv2.imwrite(str(stem) + ".nan.png", prep["anh"])
     traced = trace.trace(prep["muc"], prep["s"], frame, title)
     regions = to_spec.crop_regions(prep["anh"], traced["text_regions"], prep["s"], str(stem) + "_chu")
+    nt = _not_text(regions, texts)
+    if nt:
+        # lượt 2: vùng agent ghi "" không phải chữ → đồ lại nét trong đó (giữ danh sách vùng/mã T… của lượt 1)
+        traced = trace.trace(prep["muc"], prep["s"], frame, title, not_text=[tuple(r["bbox_mm"]) for r in nt])
+        rep.check("khong_phai_chu", True, f"{len(nt)} vùng ghi \"\" ({', '.join(r['id'] for r in nt)}) được đồ lại "
+                  "thành nét vẽ", "thong_tin")
     Path(str(stem) + ".vung_chu.json").write_text(json.dumps(regions, ensure_ascii=False, indent=1), encoding="utf-8")
     k = 1.0
     if ty_le:
@@ -158,6 +165,19 @@ def run_tu_do(src, out, page=1, mm_px=None, polarity="auto", circles=False, cont
     if report_path:
         rep.write(report_path)
     return rep
+
+
+def _not_text(regions, texts):
+    """Vùng agent ghi rỗng ("" hoặc {"text": ""}) – không phải chữ, trả lại cho đồ nét. {"bo": true}: bỏ hẳn."""
+    out = []
+    for r in regions:
+        v = (texts or {}).get(r["id"], None)
+        if v is None or (isinstance(v, dict) and v.get("bo")):
+            continue
+        txt = v if isinstance(v, str) else v.get("text", "")
+        if not str(txt).strip():
+            out.append(r)
+    return out
 
 
 def _text_mask(prep, traced):

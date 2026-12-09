@@ -2,7 +2,9 @@
 """Đối chứng hai hồ sơ bản vẽ (dwg_profile): nguồn ↔ đích.
 
 Chế độ:
-- "chep" (bản sao chính xác, dwg_copy): mọi khác biệt về phân bố, layer, block, chữ, bao hình → cần duyệt.
+- "chep" (bản sao chính xác, dwg_copy): mọi khác biệt về phân bố, layer, block, chữ, bao hình → cần duyệt;
+  thiếu bất kỳ định nghĩa nào (block, layer, kiểu chữ, dimstyle, linetype), kể cả loại không dùng → fail.
+- "chep_dang_dung" (dwg_copy --chi-dang-dung): như "chep" nhưng định nghĩa không dùng được phép thiếu (ghi thông tin).
 - "dung_lai" (dựng lại qua spec, W3 trước/sau): layer/kiểu được phép đổi sang TCVN; chỉ kích thước và bao hình
   là bắt buộc, phần còn lại ghi để tham khảo.
 Mọi chế độ: thiếu/thừa kích thước → fail (bản gốc coi mất kích thước là lỗi nghiệm thu)."""
@@ -35,7 +37,7 @@ def _bbox_dev(a, b):
 
 def compare(pa, pb, mode="chep", tol=0.01, inputs=()):
     """Trả Report. pa = nguồn, pb = đích."""
-    strict = mode == "chep"
+    strict = mode in ("chep", "chep_dang_dung")
     soft = "can_duyet" if strict else "thong_tin"
     rep = Report("stv.dwg_compare", inputs=inputs)
     rep.metrics["che_do"] = mode
@@ -78,15 +80,52 @@ def compare(pa, pb, mode="chep", tol=0.01, inputs=()):
     ca = Counter({normalize_text(t): n for t, n in pa["chu"]["noi_dung"]})
     cb = Counter({normalize_text(t): n for t, n in pb["chu"]["noi_dung"]})
     rep.check("noi_dung_chu", not _diff_counter(ca, cb), _fmt(_diff_counter(ca, cb), 8), soft)
-    for key, label in (("kieu_chu", "kiểu chữ"), ("dimstyle", "dimstyle")):
-        miss = sorted(set(pa[key]) - set(pb[key]))
-        used = [n for n in miss if pa[key][n].get("dang_dung", True)]
-        rep.check(key, not used, f"đích thiếu {label} đang dùng: {used}", soft)
-        rep.check(key + "_khong_dung", len(used) == len(miss),
-                  f"{len(miss) - len(used)} {label} không dùng không được chép (CopyObjects chỉ kéo theo kiểu đang "
-                  "dùng)", "thong_tin")
+    if strict:
+        _definitions(rep, pa, pb, mode == "chep")
     rep.metrics.update({"kich_thuoc": {"nguon": na, "dich": nb},
                         "phan_loai": {"nguon": pa["phan_loai"], "dich": pb["phan_loai"]}})
     if rep.status != "pass":
         rep.next_actions.append("Mở hai bản vẽ cạnh nhau (hoặc so ảnh xem trước) ở các mục lệch trước khi kết luận.")
     return rep
+
+
+def _defs(pr):
+    """{loại: {tên: đang dùng}} cho các bảng định nghĩa của hồ sơ."""
+    return {"block": {b["ten"]: bool(b["so_lan_chen"]) for b in pr["block"] if not b["xref"]},
+            "layer": {n: bool(v["so_entity"]) for n, v in pr["layer"].items()},
+            "kieu_chu": {n: v.get("dang_dung", True) for n, v in pr["kieu_chu"].items()},
+            "dimstyle": {n: v.get("dang_dung", True) for n, v in pr["dimstyle"].items()},
+            "linetype": {n: False for n in pr.get("linetype", [])}}
+
+
+def _names(lst, limit=15):
+    return ", ".join(lst[:limit]) + (f", … (+{len(lst) - limit})" if len(lst) > limit else "")
+
+
+LABEL = {"block": "block", "layer": "layer", "kieu_chu": "kiểu chữ", "dimstyle": "dimstyle", "linetype": "linetype"}
+
+
+def _definitions(rep, pa, pb, full):
+    """Bản sao phải còn đủ định nghĩa. full (chép nguyên): thiếu cái nào cũng là lỗi – block khung tên của file mẫu
+    không được chèn vẫn là nội dung. Chép phần đang dùng: chỉ định nghĩa đang dùng là bắt buộc."""
+    da, db = _defs(pa), _defs(pb)
+    summary = {}
+    for key, label in LABEL.items():
+        have = {n.upper() for n in db[key]}
+        miss = sorted((n for n in da[key] if n.upper() not in have), key=str.upper)
+        used = [n for n in miss if da[key][n]]
+        unused = [n for n in miss if not da[key][n]]
+        summary[key] = {"nguon": len(da[key]), "dich": len(db[key]), "thieu": len(miss)}
+        if key in ("kieu_chu", "dimstyle"):
+            rep.check(key, not used, f"đích thiếu {label} đang dùng: {used}", "can_duyet")
+        if full:
+            rep.check(f"dinh_nghia_{key}", not miss,
+                      f"đích thiếu {len(miss)}/{len(da[key])} {label} ({len(used)} đang dùng): {_names(miss)}")
+        else:
+            rep.check(f"dinh_nghia_{key}", not unused,
+                      f"đích thiếu {len(unused)}/{len(da[key])} {label} không dùng (chép phần đang dùng): "
+                      f"{_names(unused)}", "thong_tin")
+    rep.metrics["dinh_nghia"] = summary
+    sa, sb = pa["dinh_danh"].get("kich_thuoc_file"), pb["dinh_danh"].get("kich_thuoc_file")
+    if sa and sb:
+        rep.metrics["kich_thuoc_file"] = {"nguon": sa, "dich": sb, "ti_le": round(sb / sa, 3)}

@@ -5,8 +5,8 @@ Khi người dùng **có sẵn DWG/DXF** và cần: biết bản vẽ gồm nh�
 ## Lệnh
 ```
 scripts/dwg_profile.py --dwg nguon.dwg [--md nguon.ho_so.md] [--report r.json]     # hồ sơ (chỉ đọc)
-scripts/dwg_copy.py    --src nguon.dwg --out ban_sao.dwg [--chi-model] [--report r.json]
-scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do chep|dung_lai] [--report r.json]
+scripts/dwg_copy.py    --src nguon.dwg --out ban_sao.dwg [--chi-dang-dung] [--chi-model] [--report r.json]
+scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do chep|chep_dang_dung|dung_lai] [--report r.json]
 scripts/dwg_to_spec.py --dwg nguon.dwg --out nguon.spec.json [--dung-lai moi.dwg] [--report r.json]
 ```
 Tất cả nhận `.dwg` hoặc `.dxf`. DWG được AutoCAD (phiên riêng) lưu **bản sao** thành DXF tạm rồi đọc bằng ezdxf. File nguồn không bị mở để ghi. Đích trùng tên thì `dwg_copy` thêm hậu tố thời gian, không ghi đè.
@@ -14,7 +14,8 @@ Tất cả nhận `.dwg` hoặc `.dxf`. DWG được AutoCAD (phiên riêng) lư
 ## Chọn cách dựng lại
 | Người dùng cần | Lệnh | Kết quả |
 |---|---|---|
-| Bản sao giống hệt (giao nộp, tách file) | `dwg_copy.py` | Mọi entity của model và **từng layout**, thiết lập in của layout; layer, kiểu chữ, dimstyle, block đang dùng đi theo |
+| Bản sao giống hệt (giao nộp, tách file, file mẫu/template) | `dwg_copy.py` | Nguyên file: mọi entity, layout, thiết lập in **và cả định nghĩa không dùng** (block khung tên, layer, kiểu chữ, dimstyle, linetype) |
+| Bản sao gọn, bỏ định nghĩa thừa (như PURGE) | `dwg_copy.py --chi-dang-dung` | Entity của model và từng layout; chỉ layer, kiểu, block đang dùng đi theo |
 | Mã nguồn tái tạo được, sửa được tham số | `dwg_to_spec.py` → `draw_spec.py` (hoặc `spec_to_lisp.py`) | Spec JSON; vẽ lại theo TCVN (kiểu chữ, dimstyle TCVN; layer giữ tên gốc) |
 | Chuẩn hóa theo TCVN | W3 (`tcvn_audit.py`, `tcvn_fix.py`) | Xem `W3_chuan-hoa-dwg-tcvn.md` |
 
@@ -30,14 +31,18 @@ Markdown dùng làm "prompt riêng" của bản vẽ đó. Nội dung:
 Phân loại dựa trên: block khung tên BK hoặc chữ "Bảng kê" → bảng kê; tiêu đề Vị trí/Ký hiệu/Số lượng hoặc ≥ 3 MLEADER → bản vẽ lắp; có kích thước → chi tiết.
 
 ## Bản sao chính xác (`dwg_copy.py`)
-- Nguồn mở chỉ đọc. Bản vẽ mới tạo **không dùng template** trong config, để không thêm layer/kiểu thừa.
-- `CopyObjects` chép model space, rồi từng layout theo thứ tự tab. Layout được tạo cùng tên, `CopyFrom` chép khổ giấy, máy in và bảng nét in. Layout mặc định thừa của tờ mới bị xóa.
+**Mặc định – chép nguyên** (khi người dùng nói "chép nguyên", "giữ nguyên", hoặc nguồn là file mẫu/template):
+- Cùng định dạng (DWG → DWG): sao nguyên byte, kiểm sha256 nguồn = đích. Khác định dạng (DXF → DWG): AutoCAD mở **bản sao tạm** chỉ đọc rồi `SaveAs` (không mở chính file nguồn, nên không đổi tên tài liệu người dùng đang mở khi `--attach`).
+- Giữ mọi định nghĩa, kể cả không được dùng: với file mẫu, block như `Khung ten BK`, `Khung A4 Dung` không được chèn vẫn là nội dung.
+- Đối chứng chế độ `chep`: thiếu **bất kỳ** block, layer, kiểu chữ, dimstyle, linetype nào là **lỗi** (`fail`).
+
+**`--chi-dang-dung`** (`--chi-model` kéo theo): bản vẽ mới tạo **không dùng template**; `CopyObjects` chép model space, rồi từng layout theo thứ tự tab. Layout được tạo cùng tên, `CopyFrom` chép khổ giấy, máy in và bảng nét in; layout mặc định thừa bị xóa. AutoCAD chỉ kéo theo định nghĩa đang dùng, nên định nghĩa không dùng bị thiếu chỉ ghi thông tin (đối chứng `chep_dang_dung`), kèm số lượng trong `next_actions`.
 - Nếu viewport chính của layout không chép được thì bỏ nó (AutoCAD tự tạo lại) và ghi thông tin.
-- Sau khi lưu, tự đối chứng nguồn ↔ bản sao ở chế độ `chep`.
+- Báo cáo có `metrics.dinh_nghia` (số block/layer/kiểu/dimstyle/linetype nguồn, đích, thiếu) và `metrics.doi_chung.kich_thuoc_file`.
 - Khác bản gốc tham khảo: chép **mọi** layout (bản gốc chỉ chép layout đang mở); không `taskkill` AutoCAD; không gắn vào phiên người dùng trừ khi có `--attach`.
 
 ## Đối chứng (`dwg_compare.py`)
-| Mục | `chep` | `dung_lai` |
+| Mục | `chep` (`chep_dang_dung`) | `dung_lai` |
 |---|---|---|
 | Không gian có trong nguồn | cần duyệt | chỉ Model |
 | Số entity, phân bố loại mỗi không gian | cần duyệt | thông tin |
@@ -47,7 +52,7 @@ Phân loại dựa trên: block khung tên BK hoặc chữ "Bảng kê" → bả
 | Bao hình phần hình học (bỏ chữ, kích thước, block, viewport) | – | cần duyệt |
 | Layer (số entity), block (số lần chèn), nội dung chữ | cần duyệt | thông tin |
 | Kiểu chữ / dimstyle **đang dùng** bị thiếu | cần duyệt | thông tin |
-| Kiểu không dùng không được chép | thông tin | thông tin |
+| Định nghĩa không dùng (block, layer, kiểu chữ, dimstyle, linetype) bị thiếu | **lỗi** (thông tin) | không kiểm |
 
 Dựng lại dùng bao hình phần hình học vì chữ và kích thước do ezdxf và AutoCAD đặt lệch nhau chút ít (đã thấy 0,8 mm trên bản vẽ có kích thước song song).
 
@@ -75,7 +80,7 @@ Chỉ trích model space. Layout giấy có nội dung thì ghi vào mục cần
 `--dung-lai moi.dxf|moi.dwg`: vẽ spec ra file mới và đối chứng ở chế độ `dung_lai`.
 
 ## Kiểm (09/12/2026, AutoCAD 2027, phiên riêng)
-- `Template\Mau A3.dwg` (535 entity, 2 block, 533 MTEXT): hồ sơ đúng phân loại `khung_mau`, khổ A3; `dwg_copy` → đối chứng `pass` (535 → 535).
+- `Template\Mau A3.dwg` (535 entity, 662 block định nghĩa, 2 được chèn, 533 MTEXT): hồ sơ đúng phân loại `khung_mau`, khổ A3. Bản 1.1.0 chép bằng `CopyObjects` báo `pass` dù mất 660 block, 41 layer, 38 kiểu chữ, 14 dimstyle (5,2 MB → 38 KB) – lỗi tìm ra khi thử mục 7, sửa ở 1.1.1: mặc định chép nguyên, đối chứng đủ định nghĩa.
 - DWG tổng hợp có 2 layout (viewport, chữ, đường tròn) và block có thuộc tính: `dwg_copy` → `pass` cả ba không gian.
 - `Test_Skill\ket_qua\TD-01_Tam_de.dwg`: DWG → spec (30 entity, 0 mục chưa ánh xạ) → DWG → đối chứng `pass` (33 → 33 entity, 8/8 kích thước cùng trị số).
 - Bốn mẫu `samples/*.json` vẽ bằng ezdxf và bằng COM: khứ hồi `pass`.

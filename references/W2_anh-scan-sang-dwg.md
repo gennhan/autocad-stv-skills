@@ -17,7 +17,9 @@ scripts/image_to_dwg.py --anh scan.png --out ra.dxf|.dwg [--trang 3] [--kho A3] 
    ```json
    {"T001": "Ø20", "T002": "", "T004": {"text": "60", "xoay": 90}, "T009": {"text": "1:2", "evidence": "known"}}
    ```
-   - Chuỗi rỗng: vùng đó không phải chữ, bỏ qua.
+   - Chuỗi rỗng `""`: vùng đó không phải chữ (đường dẫn, mũi tên, ký hiệu bị nhận nhầm) – lượt 2 **đồ lại nét** trong vùng thay vì bỏ mực đi (báo cáo ghi `khong_phai_chu`).
+   - `{"bo": true}`: vết bẩn/nhiễu, bỏ hẳn mực của vùng.
+   - Chữ bị nét dài (viền, đường kích thước) cắt ngang được gộp lại thành một vùng, không còn nửa trên/nửa dưới.
    - `xoay`: sửa hướng chữ (0 hoặc 90).
    - `evidence: "unreadable"`: ghi `[UNREADABLE]`, không đoán.
 
@@ -64,7 +66,8 @@ Script đánh giá: `_Nghien_cuu/gd5/danh_gia_w2.py`.
 
 **Chế độ tự do** (`--che-do tu-do`, `image/trace_tu_do.py`) cho ảnh **không phải tờ bản vẽ có khung**: ảnh chụp màn hình CAD (nét sáng nền tối), phác thảo, sơ đồ, ảnh chi tiết.
 - Cực tính tự nhận (`--cuc-tinh auto|toi|sang`), ngưỡng Otsu hoặc `--nguong`.
-- Cắt theo vùng có mực; đoạn thẳng Hough (bắt ngang/đứng trong ±1,5°, gộp đoạn trùng); đường tròn (`--duong-tron`); phần còn lại → polyline theo đường viền (`--khong-contour` để tắt).
+- Cắt theo vùng có mực; đường tròn trước (`--duong-tron`, khớp lại tâm/bán kính bình phương nhỏ nhất) rồi xóa khỏi mặt nạ; đoạn thẳng Hough (bước góc 0,25°, bắt ngang/đứng trong ±1,5°), **khớp lại theo tâm nét** trên pixel mực, gộp đoạn cùng phương khi pixel của cả hai khớp một đường thẳng (nét xiên mảnh bị cắt bậc thang thành 1 đoạn), đầu mút gần nét khác bắt vào giao điểm (góc khép kín); phần mực còn lại: mảnh dư dọc nét đã dò bị bỏ (không vẽ trùng), mảnh mảnh-thẳng thành đoạn thẳng, còn lại → polyline theo đường viền (`--khong-contour` để tắt).
+- Tọa độ theo tâm pixel (cột i ↔ i + 0,5 px). Ảnh thử mục 7 (chụp màn hình 1 px = 0,5 mm): 5 đoạn + 1 đường tròn, chữ nhật 270 × 160, R35, không polyline thừa.
 - Tọa độ = px × `--mm-px` (đơn vị mm, evidence `scaled`) hoặc unitless (evidence `inferred`, có cảnh báo).
 - Chồng hình raster: độ phủ mực ảnh trong 5 px ≥ 90 %.
 Không dựng chữ, kích thước ở chế độ này.

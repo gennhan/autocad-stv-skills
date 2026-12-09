@@ -1,5 +1,18 @@
 # Nhật ký thay đổi
 
+## 1.1.1 – 10/12/2026 (lô F: sửa 9 điểm yếu tìm ra khi thử mục 7)
+- **`dwg_copy` chép nguyên file** (mặc định): DWG → DWG sao nguyên byte (sha256 trùng), DXF → DWG qua AutoCAD SaveAs từ bản sao tạm. Giữ cả định nghĩa không dùng – bản 1.1.0 chép `Template\Mau A3.dwg` mất 660/662 block (có `Khung ten BK`, `Khung A4 Dung`), 41 layer, 38 kiểu chữ, 14 dimstyle mà vẫn `pass`. Cách cũ (CopyObjects, như PURGE) thành `--chi-dang-dung`.
+- **`dwg_compare` chế độ `chep`** so đủ bảng định nghĩa (block, layer, kiểu chữ, dimstyle, linetype – hồ sơ thêm `linetype`): thiếu cái nào là lỗi. Chế độ mới `chep_dang_dung`: thiếu định nghĩa không dùng chỉ ghi thông tin. Báo cáo có `metrics.dinh_nghia`, tỉ lệ kích thước file.
+- **Hình trong khung**: `inspect_dwg` (COM) và `draw_spec` (sau khi vẽ, cả hai backend; `tcvn_audit.frame_fit`) kiểm mọi đối tượng nằm trong khung trong của block STV_KHUNG_A* (`trong_khung`, lỗi) và không chồng khung tên (`de_khung_ten`, cảnh báo). Kiểm này bắt được luôn lỗi của mẫu `tam_de_td01`/`tam_de_tham_so` (chữ "100" đè nét khung trái): gốc khung dời 5 mm.
+- **AutoLISP tham số theo tỷ lệ**: `drawing_scale` là biểu thức (`"=k"`) thì khung/khung tên chèn tỷ lệ `p:k`, DIMSCALE/LTSCALE, cỡ nhám, mũi tên và chữ leader nhân `p:k`. Chữ có `{tham số}` (text, mtext, leader, thuộc tính khung tên và block, chữ kích thước ghi đè) ghép khi chạy bằng `stv:fmt` – vd ô tỷ lệ `"1:{k}"`, `"Chiều dày tấm s = {s}"`. Mẫu `tam_de_tham_so.json` có tham số `k` (k = 1 giống bản cũ; `--param L=200 --param k=2` vẽ 1:2 vừa A4).
+- **W2 tự do** (`trace_tu_do`): đường tròn dò trước và khớp lại tâm/bán kính, xóa khỏi mặt nạ trước Hough (hết dây cung giả); đoạn thẳng khớp lại theo tâm nét; gộp đoạn khi pixel khớp một đường (nét xiên mảnh bậc thang → 1 đoạn); đầu mút bắt vào giao điểm; bỏ mảnh mực dư dọc nét đã dò (hết polyline trùng đường tròn); tọa độ theo tâm pixel (+0,5 px). Ảnh thử: từ 8 đoạn + 12 polyline (lệch 0,5–1,2 mm) còn 5 đoạn + 1 đường tròn, đúng 270 × 160, R35.
+- **W2 vùng chữ**: vùng ghi `""` được đồ lại thành nét (trước đây mực bị bỏ luôn); `{"bo": true}` để bỏ hẳn. Hai nửa dòng chữ bị nét dài cắt ngang được gộp. Đoạn xiên thẳng hàng bị nét khác cắt qua được gộp; khúc thẳng hàng không còn bị nhận là gạch mặt cắt (đo pháp tuyến, không đo khoảng cách tới đoạn).
+- **Ảnh xem trước** (không có khung): nới hộp 1,5 mm giấy mỗi phía – nét nằm đúng mép bao hình không còn bị cắt (chồng hình báo "thiếu" cạnh phải).
+- **`kiem_anh`/cửa kiểm W2 kiểm mốc**: mốc phải đo được (2 điểm ảnh + độ dài), các mốc nhất quán (`--dung-sai-moc`, 2 %), ảnh có dpi + `--ty-le` thì tỷ lệ suy ra phải khớp; sai ở strict-dimensioned là `blocked`. Trước đây chỉ đếm số mốc.
+- **TCVN3**: chữ Unicode tiếng Việt (é, ê, á, × trùng vùng mã TCVN3) không còn bị báo là TCVN3; nhận TCVN3 khi có ký tự 0xA1–0xBE, chữ hoa Latin-1 giữa chữ thường (`tiÕt`) hoặc ≥ 2 ký tự đặc trưng.
+- Nhỏ: manifest `dwg_to_spec`/`dwg_copy` ghi đơn vị; ghi chú chuyển đổi spec v2 (đổi layer, bỏ `text_style`) vào giả định của báo cáo.
+- 171 test offline (thêm `tests/test_lo_f.py`; sửa test cửa kiểm và test tấm L = 200 theo hành vi mới).
+
 ## 1.1.0 – 09/12/2026 (GĐ7: kế thừa toàn bộ chức năng repo tham khảo)
 Gộp các lô A–D dưới đây, cộng phần phát hành:
 - Mọi chức năng của pengxiaoan/autocad-dwg-redraw-skill có chức năng tương ứng, bảng đối chiếu ở `NOTICE.md`. Cố ý không kế thừa `--restart-autocad` (tắt mọi AutoCAD) và việc mặc định gắn vào phiên người dùng.

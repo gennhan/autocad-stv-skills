@@ -120,11 +120,11 @@ Lỗi COM chi tiết: `references/R3_ket-noi-autocad.md`.
 
 ## 7. Giới hạn đã biết
 - **W1:** PDF có chữ đã thành nét thì không đọc được chữ (báo cần duyệt). Bóng số vị trí, nhám, GD&T trong PDF vẫn còn là nét.
-- **W2:** chưa thử trên ảnh chụp thật; chưa dựng DIMENSION, mũi tên, ký hiệu từ ảnh; lỗ rất nhỏ hoặc vòng nét chấm gạch có thể bị vỡ thành đoạn ngắn.
+- **W2:** chưa thử trên ảnh chụp thật; chưa dựng DIMENSION, mũi tên, ký hiệu từ ảnh; lỗ rất nhỏ hoặc vòng nét chấm gạch có thể bị vỡ thành đoạn ngắn. Vùng chữ nhận nhầm thì ghi `""` trong chu.json để đồ lại thành nét.
 - **W3:** đổi tên layer không rõ nghĩa cần anh duyệt bảng ánh xạ; không tự sửa nội dung kỹ thuật.
 - **W4:** số vị trí vẽ bằng COM còn gạch chân kép (bản DXF đúng); chưa tự xếp hình chiếu theo góc chiếu thứ nhất.
-- **W5:** spec chỉ chứa model space (layout giấy giữ bằng `dwg_copy`); kích thước tọa độ, LEADER đứng riêng, ACIS, proxy, ảnh vào mục cần duyệt; bản sao chỉ kéo theo kiểu/block đang dùng.
-- **W6:** khối 3D chỉ tạo được qua AutoCAD (COM hoặc AutoLISP), backend dxf bỏ qua; chữ kích thước ghi đè và nội dung bảng trong .lsp là chuỗi tĩnh.
+- **W5:** spec chỉ chứa model space (layout giấy giữ bằng `dwg_copy`); kích thước tọa độ, LEADER đứng riêng, ACIS, proxy, ảnh vào mục cần duyệt; `dwg_copy --chi-dang-dung` chỉ kéo theo kiểu/block đang dùng (mặc định chép nguyên file).
+- **W6:** khối 3D chỉ tạo được qua AutoCAD (COM hoặc AutoLISP), backend dxf bỏ qua; nội dung bảng/bảng kê trong .lsp là chuỗi tĩnh (chữ có `{tham số}`, khung và tỷ lệ `k` thì đổi theo).
 - **Chồng hình** chỉ chứng minh hình dạng, không chứng minh kích thước.
 
 ## 8. Kiểm thử và eval

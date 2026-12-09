@@ -77,7 +77,7 @@ def build(traced, prep, k=1.0, texts=None, regions_meta=None, khung_mau=None):
             continue
         txt, ev = (val, "known") if isinstance(val, str) else (val.get("text", ""), val.get("evidence", "known"))
         if not txt or not txt.strip():
-            continue                                       # agent ghi rỗng: vùng không phải chữ
+            continue                     # agent ghi rỗng: không phải chữ (image_to_dwg đã đồ lại nét trong vùng)
         rot = reg["xoay"] if isinstance(val, str) else int(val.get("xoay", reg["xoay"]))
         short = (y1 - y0) if rot == 0 else (x1 - x0)
         long_ = (x1 - x0) if rot == 0 else (y1 - y0)

@@ -52,13 +52,14 @@ scripts/pdf_to_dwg.py --pdf so_do.pdf --page 1 --out ra.dxf --che-do tho [--vung
 scripts/tcvn_audit.py --in cu.dwg                                   # W3: rà soát (chỉ đọc) + hồ sơ .md
 scripts/tcvn_fix.py --in cu.dwg --out cu_tcvn.dwg                   # W3: sửa trên bản sao, báo cáo trước/sau
 scripts/dwg_profile.py --dwg nguon.dwg --md nguon.ho_so.md           # W5: hồ sơ bản vẽ (chỉ đọc)
-scripts/dwg_copy.py --src nguon.dwg --out ban_sao.dwg                # W5: bản sao chính xác + đối chứng
+scripts/dwg_copy.py --src nguon.dwg --out ban_sao.dwg                # W5: chép nguyên file (giữ cả block/layer không dùng) + đối chứng
 scripts/dwg_to_spec.py --dwg nguon.dwg --out nguon.spec.json --dung-lai moi.dwg   # W5: trích spec, vẽ lại, đối chứng
 scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do dung_lai]  # W5: so hai bản vẽ
 scripts/stvplot_run.py --dwg ra.dwg --out ra.pdf                   # in PDF bằng STVPlot (khung = block)
 scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bảng kê A4
 ```
-- W5: chỉ cần chép bản vẽ thì `dwg_copy` (giữ nguyên mọi thứ); cần sửa tham số hoặc chuẩn TCVN thì `dwg_to_spec` rồi vẽ lại. Mất kích thước là `fail`.
+- W5: chỉ cần chép bản vẽ thì `dwg_copy` (mặc định chép nguyên, kể cả block khung tên không chèn của file mẫu; `--chi-dang-dung` khi muốn bản gọn như PURGE); cần sửa tham số hoặc chuẩn TCVN thì `dwg_to_spec` rồi vẽ lại. Mất kích thước hoặc thiếu định nghĩa khi chép nguyên là `fail`.
+- Bản vẽ có khung: `draw_spec`/`inspect_dwg` báo `trong_khung` khi hình tràn khung trong – đổi tỷ lệ (`drawing_scale "=k"`, `--param k=2`) hoặc khổ lớn hơn, không bỏ qua lỗi này.
 - W1: `needs_review` thường do tỷ lệ khung tên khác tỷ lệ đo, kích thước lệch hình, hoặc chữ đã thành nét. Gửi người dùng ảnh `*.chong_hinh.png` kèm danh sách mục cần duyệt.
 - Ảnh + thông số do người dùng cho: thông số là chuẩn, ảnh chỉ cho bố cục. Viết spec W4 có `params`, vẽ, rồi `so_chong_hinh.py` để so bố cục (chỉ tham khảo).
 - Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).

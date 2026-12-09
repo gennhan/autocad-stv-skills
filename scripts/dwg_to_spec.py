@@ -67,8 +67,10 @@ def main(argv=None):
     rep = run(a.dwg, a.out, a.report, a.dung_lai, a.version, a.phan_ra_block)
     from lib.report import manifest
     o = Path(a.out)
+    import json
+    units = json.loads(o.read_text(encoding="utf-8")).get("metadata", {}).get("units") if o.is_file() else None
     manifest(o.with_name(o.stem.replace(".spec", "") + ".manifest.json"), [rep],
-             {"nguon": a.dwg, "spec": a.out, "dung_lai": a.dung_lai, "bao_cao": a.report})
+             {"nguon": a.dwg, "spec": a.out, "dung_lai": a.dung_lai, "bao_cao": a.report}, units=units)
     print(rep.summary())
     t = rep.metrics["trich"]
     print(f"Spec: {a.out} – {t['so_entity']} entity {t['theo_loai']}, {len([c for c in rep.checks if c['name'] == 'chua_anh_xa'])} mục chưa ánh xạ")

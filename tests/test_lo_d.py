@@ -62,7 +62,9 @@ def test_constraints_bound_overlap():
 
 def test_blocks_insert_dxf(tmp_path):
     out = tmp_path / "ts.dxf"
-    rep = draw_spec.run(str(TS), str(out), params={"L": 200})
+    rep = draw_spec.run(str(TS), str(out), params={"L": 200})              # 1:1: tấm 200 tràn khung A4 đứng
+    assert rep.status == "fail" and "trong_khung" in {c["name"] for c in rep.checks if not c["ok"]}
+    rep = draw_spec.run(str(TS), str(out), params={"L": 200, "k": 2})    # 1:2: vừa khung
     assert rep.status == "pass", rep.summary()
     doc = ezdxf.readfile(out)
     refs = [r for r in doc.modelspace().query("INSERT") if r.dxf.name == "LO_BAT"]
@@ -120,6 +122,9 @@ def test_lisp_generation(tmp_path, name):
     assert all(ord(c) < 127 for c in code.split("(vl-load-com)", 1)[1])      # mã sau phần chú thích chỉ có ASCII
     if name == "tam_de_tham_so":
         assert "(setq p:_l 160.0)" in code and "(setq p:_d 30.0)" in code and "(- p:_l p:a)" in code
+        # tỷ lệ 1:k là tham số: khung, DIMSCALE và chữ có {tham số} đổi theo khi sửa .lsp
+        assert '"STV_KHUNG_A4" p:k p:k' in code and '(setvar "DIMSCALE" (* 1.0 p:k))' in code
+        assert '(strcat "1:" (stv:fmt p:k))' in code and "(stv:fmt p:s)" in code
         assert "'InsertBlock" in code and '(stv:block-LO_BAT doc)' in code
     if name == "tam_de_3d":
         assert "'AddExtrudedSolid" in code and "'AddRevolvedSolid" in code and "(vla-boolean" in code

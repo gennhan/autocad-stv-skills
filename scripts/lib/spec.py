@@ -117,9 +117,11 @@ def _from_v2(spec):
             lt = l.get("linetype", "Continuous")
             declared[l["name"]] = {"name": l["name"], "color": abs(int(l.get("color", 7))),
                                    "linetype": lt if lt in known_lt else "Continuous", "net": "manh"}
+    renamed = {}
     for e in spec.get("entities", []):
         lay = e.get("layer")
         if lay and lay.upper() in V2_LAYERS:
+            renamed[lay] = V2_LAYERS[lay.upper()]
             e["layer"] = V2_LAYERS[lay.upper()]
         elif lay and lay not in tcvn["layers"] and lay not in declared:
             declared[lay] = {"name": lay, "color": 7, "linetype": "Continuous", "net": "manh"}
@@ -132,9 +134,14 @@ def _from_v2(spec):
     if val.get("required_layers"):
         val["required_layers"] = [V2_LAYERS.get(str(n).upper(), n) for n in val["required_layers"]]
     meta = spec.setdefault("metadata", {})
-    meta.pop("text_style", None)            # kiểu chữ theo TCVN (Arial nghiêng); font khác: draw_spec --font
-    if notes:
-        spec["_ghi_chu_v2"] = notes
+    ts = meta.pop("text_style", None)       # kiểu chữ theo TCVN (Arial nghiêng); font khác: draw_spec --font
+    if renamed:
+        notes.insert(0, "layer v2 → TCVN: " + ", ".join(f"{a} → {b}" for a, b in sorted(renamed.items())))
+    if ts:
+        notes.append(f"bỏ metadata.text_style {ts!r}: chữ dùng kiểu TCVN (Arial nghiêng); giữ font cũ thì vẽ với --font")
+    if declared:
+        notes.append("layer không thuộc bảng v2, giữ tên và tự khai báo: " + ", ".join(sorted(declared)))
+    spec["_ghi_chu_v2"] = notes
 
 
 def khung_list(meta):
@@ -365,6 +372,10 @@ def validate(spec, profile=None, spec_path=None):
     profile = profile or meta.get("profile") or "general"
     rep = Report("stv.validate_spec", profile, [spec_path] if spec_path else [])
     rep.check("schema", spec.get("schema") == SCHEMA, f"schema = {spec.get('schema')!r}, cần {SCHEMA}")
+    if spec.get("_chuyen_doi"):
+        notes = spec.get("_ghi_chu_v2") or []
+        rep.assumptions.append(f"Spec {spec['_chuyen_doi']}" + (": " + "; ".join(notes) if notes else ""))
+        rep.metrics["chuyen_doi_v2"] = notes
     rep.check("profile", profile in PROFILES, f"profile = {profile!r}")
     units = meta.get("units", "unitless")
     rep.check("units", units in UNITS, f"units = {units!r}")

@@ -3,8 +3,11 @@
 thành spec visual-trace. Không nắn khung, không đọc khổ giấy.
 
 Trình tự: tách mực theo cực tính (nét tối trên nền sáng / nét sáng trên nền tối, tự nhận) → cắt theo vùng có mực →
-đoạn thẳng (Hough xác suất, bắt ngang/đứng trong ±snap°, gộp đoạn trùng) → đường tròn (tùy chọn) → phần mực còn lại
-thành polyline theo đường viền (contour). Tọa độ: pixel × mm_px (mm) hoặc pixel (unitless).
+đoạn thẳng (Hough xác suất, bắt ngang/đứng trong ±snap°) → khớp lại từng đoạn theo tâm nét (bình phương nhỏ nhất
+trên pixel mực, sub-pixel) và gộp đoạn thẳng hàng ở mọi góc (nét xiên mảnh bị Hough cắt bậc thang) → đường tròn (tùy
+chọn, khớp lại tâm/bán kính) → phần mực còn lại: bỏ mảnh dư nằm dọc nét đã dò, mảnh mảnh-thẳng thành đoạn thẳng,
+còn lại thành polyline theo đường viền (contour). Tọa độ theo tâm pixel (cột i ↔ i + 0,5 px): pixel × mm_px (mm)
+hoặc pixel (unitless).
 Kế thừa ý tưởng image_to_dxf_open_source của repo tham khảo (NOTICE.md); mã viết lại."""
 import math
 
@@ -76,35 +79,249 @@ def _merge(lines, tol=2.0):
     return out
 
 
+def _ink_points(mask):
+    ys, xs = np.nonzero(mask)
+    return xs.astype(np.float64), ys.astype(np.float64)
+
+
+def stroke_width(mask):
+    """Bề rộng nét ước lượng (px): 2 × trung vị khoảng cách tới nền tại các điểm sống (cực đại địa phương)."""
+    m = (mask > 0).astype(np.uint8)
+    if not m.any():
+        return 1.0
+    dt = cv2.distanceTransform(m, cv2.DIST_L2, 3)
+    ridge = (dt >= cv2.dilate(dt, np.ones((3, 3), np.uint8))) & (m > 0)
+    v = dt[ridge]
+    return float(max(1.0, 2.0 * np.median(v) - 1.0)) if len(v) else 1.0
+
+
+def _refit_line(seg, xs, ys, band):
+    """Khớp lại đoạn theo pixel mực trong dải ±band quanh nó: ngang/đứng → trung bình hàng/cột; xiên → fitLine.
+    Đầu mút = hình chiếu xa nhất của pixel đã chọn. Không đủ pixel → giữ nguyên."""
+    x1, y1, x2, y2 = seg
+    L = math.hypot(x2 - x1, y2 - y1)
+    if L < 1e-9:
+        return seg
+    ux, uy = (x2 - x1) / L, (y2 - y1) / L
+    t = (xs - x1) * ux + (ys - y1) * uy
+    d = -(xs - x1) * uy + (ys - y1) * ux
+    sel = (np.abs(d) <= band) & (t >= -band) & (t <= L + band)
+    if sel.sum() < 3:
+        return seg
+    px, py = xs[sel], ys[sel]
+    if abs(y1 - y2) < 1e-6:                                  # ngang
+        y = float(np.mean(py))
+        return float(px.min()), y, float(px.max()), y
+    if abs(x1 - x2) < 1e-6:                                  # đứng
+        x = float(np.mean(px))
+        return x, float(py.min()), x, float(py.max())
+    vx, vy, cx, cy = cv2.fitLine(np.column_stack([px, py]).astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+    if vx * ux + vy * uy < 0:
+        vx, vy = -vx, -vy
+    tt = (px - cx) * vx + (py - cy) * vy
+    return (float(cx + vx * tt.min()), float(cy + vy * tt.min()), float(cx + vx * tt.max()), float(cy + vy * tt.max()))
+
+
+def _fit_pixels(segs, xs, ys, band):
+    """Pixel mực trong dải ±band quanh một trong các đoạn → (px, py)."""
+    sel = np.zeros(len(xs), bool)
+    for sg in segs:
+        sel |= _dist_seg(xs, ys, sg) <= band
+    return xs[sel], ys[sel]
+
+
+def _fit_segment(px, py, snap_deg):
+    """Đoạn khớp bình phương nhỏ nhất qua các pixel, đầu mút là hình chiếu xa nhất; gần ngang/đứng thì nắn.
+    Trả (đoạn, sai lệch pháp tuyến p95)."""
+    vx, vy, cx, cy = cv2.fitLine(np.column_stack([px, py]).astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+    a = math.degrees(math.atan2(vy, vx)) % 180
+    if min(a, 180 - a) <= snap_deg:
+        y = float(np.mean(py))
+        return (float(px.min()), y, float(px.max()), y), float(np.percentile(np.abs(py - y), 95))
+    if abs(a - 90) <= snap_deg:
+        x = float(np.mean(px))
+        return (x, float(py.min()), x, float(py.max())), float(np.percentile(np.abs(px - x), 95))
+    tt = (px - cx) * vx + (py - cy) * vy
+    res = np.abs(-(px - cx) * vy + (py - cy) * vx)
+    return ((float(cx + vx * tt.min()), float(cy + vy * tt.min()), float(cx + vx * tt.max()),
+             float(cy + vy * tt.max())), float(np.percentile(res, 95)))
+
+
+def _merge_fit(lines, xs, ys, band, gap=12.0, ang=4.0, snap_deg=1.5):
+    """Gộp hai đoạn gần cùng phương (lệch ≤ ang°), nối tiếp nhau (hở ≤ gap px, lệch pháp tuyến ≤ band + 1 px) khi
+    pixel của cả hai khớp được MỘT đoạn thẳng (sai lệch p95 ≤ band). Bắt được nét xiên mảnh mà Hough cắt thành các
+    bậc ngang/đứng ngắn (mỗi bậc lệch 1 px): gộp dần từng cặp kề nhau, đoạn chung nghiêng theo dần."""
+    segs = [tuple(l) for l in lines]
+    changed = True
+    while changed:
+        changed = False
+        n = len(segs)
+        for i in range(n):
+            ax1, ay1, ax2, ay2 = segs[i]
+            La = math.hypot(ax2 - ax1, ay2 - ay1)
+            if La < 1e-9:
+                continue
+            ux, uy = (ax2 - ax1) / La, (ay2 - ay1) / La
+            for j in range(n):
+                if j == i:
+                    continue
+                bx1, by1, bx2, by2 = segs[j]
+                Lb = math.hypot(bx2 - bx1, by2 - by1)
+                if Lb < 1e-9:
+                    continue
+                if abs(((bx2 - bx1) * ux + (by2 - by1) * uy) / Lb) < math.cos(math.radians(ang)):
+                    continue
+                tb = sorted((x - ax1) * ux + (y - ay1) * uy for x, y in ((bx1, by1), (bx2, by2)))
+                if tb[0] > La + gap or tb[1] < -gap:
+                    continue
+                # đầu gần nhất của b phải nằm sát đường kéo dài của a
+                near = min(((bx1, by1), (bx2, by2)), key=lambda q: min(abs((q[0] - ax1) * ux + (q[1] - ay1) * uy),
+                                                                      abs((q[0] - ax2) * ux + (q[1] - ay2) * uy)))
+                if abs(-(near[0] - ax1) * uy + (near[1] - ay1) * ux) > band + 1.0:
+                    continue
+                px, py = _fit_pixels([segs[i], segs[j]], xs, ys, band)
+                if len(px) < 3:
+                    continue
+                seg, res = _fit_segment(px, py, snap_deg)
+                if res > band:
+                    continue
+                segs[i] = seg
+                del segs[j]
+                changed = True
+                break
+            if changed:
+                break
+    return segs
+
+
+def _snap_junctions(lines, tol):
+    """Đầu mút nằm trong tol px của một đoạn khác (góc chữ nhật, chữ T) → dời về đúng giao điểm của hai đường:
+    độ dày nét làm đầu mút lố/thiếu nửa bề rộng nét."""
+    out = [list(l) for l in lines]
+    for i, a in enumerate(out):
+        for end in (0, 1):
+            px, py = a[2 * end], a[2 * end + 1]
+            best = None
+            for j, b in enumerate(lines):
+                if j == i:
+                    continue
+                d = float(_dist_seg(np.array([px]), np.array([py]), b)[0])
+                if d > tol:
+                    continue
+                x1, y1, x2, y2 = a
+                x3, y3, x4, y4 = b
+                den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+                if abs(den) < 1e-9:
+                    continue
+                t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+                ix, iy = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+                if math.hypot(ix - px, iy - py) <= tol and (best is None or d < best[0]):
+                    best = (d, ix, iy)
+            if best:
+                a[2 * end], a[2 * end + 1] = best[1], best[2]
+    return [tuple(l) for l in out]
+
+
+def _refit_circle(c, xs, ys, band):
+    """Khớp lại đường tròn (Kåsa, bình phương nhỏ nhất đại số) trên pixel mực trong vành ±band quanh nó."""
+    cx, cy, r = c
+    d = np.hypot(xs - cx, ys - cy)
+    sel = np.abs(d - r) <= band
+    if sel.sum() < 12:
+        return c
+    px, py = xs[sel], ys[sel]
+    A = np.column_stack([px, py, np.ones_like(px)])
+    b = px ** 2 + py ** 2
+    (a0, a1, a2), *_ = np.linalg.lstsq(A, b, rcond=None)
+    ncx, ncy = a0 / 2, a1 / 2
+    nr = math.sqrt(max(a2 + ncx ** 2 + ncy ** 2, 0.0))
+    if abs(nr - r) > band * 2 or math.hypot(ncx - cx, ncy - cy) > band * 2:
+        return c
+    return float(ncx), float(ncy), float(nr)
+
+
+def _dist_seg(px, py, seg):
+    x1, y1, x2, y2 = seg
+    dx, dy = x2 - x1, y2 - y1
+    L2 = dx * dx + dy * dy
+    if L2 < 1e-12:
+        return np.hypot(px - x1, py - y1)
+    t = np.clip(((px - x1) * dx + (py - y1) * dy) / L2, 0.0, 1.0)
+    return np.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
+def _near_traced(pts, lines, circ, tol):
+    """Tỷ lệ điểm của contour nằm trong tol px của một nét đã dò (đoạn thẳng hoặc đường tròn)."""
+    px, py = pts[:, 0].astype(np.float64), pts[:, 1].astype(np.float64)
+    best = np.full(len(px), np.inf)
+    for seg in lines:
+        best = np.minimum(best, _dist_seg(px, py, seg))
+    for cx, cy, r in circ:
+        best = np.minimum(best, np.abs(np.hypot(px - cx, py - cy) - r))
+    return float(np.mean(best <= tol)) if len(px) else 1.0
+
+
 def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False, min_r=5, max_r=90,
           contours=True, min_area=6.0, eps_ratio=0.003, max_vertices=180):
     """Trả {lines: [(x1,y1,x2,y2)], circles: [(cx,cy,r)], polylines: [[(x,y)…]], stats} theo pixel ảnh."""
     m = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-    raw = cv2.HoughLinesP(m, 1, np.pi / 180, hough_thr, minLineLength=min_len, maxLineGap=max_gap)
-    lines = _merge([_snap(l, snap_deg) for l in raw.reshape(-1, 4)] if raw is not None else [])
+    sw = stroke_width(m)
+    band = max(1.5, sw / 2 + 1.0)
+    t = int(max(3, 2 * math.ceil(sw / 2) + 3))             # xóa rộng hơn nét để không còn viền mực sót
+    xs, ys = _ink_points(m)
+    # đường tròn trước: xóa khỏi mặt nạ để Hough không bắt dây cung giả trên cung tròn
     circ = []
     if circles:
         c = cv2.HoughCircles(cv2.GaussianBlur(m, (5, 5), 1.2), cv2.HOUGH_GRADIENT_ALT, 1.5, max(min_r * 2, 8),
                              param1=300, param2=0.75, minRadius=min_r, maxRadius=max_r)
         if c is not None:
-            circ = [tuple(map(float, x)) for x in c[0]]
+            circ = [_refit_circle(tuple(map(float, x)), xs, ys, band + 1.0) for x in c[0]]
+    m_lines = m.copy()
+    for cx, cy, r in circ:
+        cv2.circle(m_lines, (int(round(cx)), int(round(cy))), int(round(r)), 0, t)
+    lx, ly = _ink_points(m_lines)
+    # bước góc 0,25°; đoạn bậc thang của nét xiên mảnh được gộp lại bằng khớp pixel (_merge_fit)
+    raw = cv2.HoughLinesP(m_lines, 1, np.pi / 720, hough_thr, minLineLength=min_len, maxLineGap=max_gap)
+    lines = _merge([_snap(l, snap_deg) for l in raw.reshape(-1, 4)] if raw is not None else [])
+    lines = [_refit_line(l, lx, ly, band) for l in lines]
+    lines = _merge_fit(lines, lx, ly, band, gap=max_gap * 2, snap_deg=snap_deg)
     rest = m.copy()
-    t = 3
     for x1, y1, x2, y2 in lines:
         cv2.line(rest, (int(round(x1)), int(round(y1))), (int(round(x2)), int(round(y2))), 0, t)
     for cx, cy, r in circ:
         cv2.circle(rest, (int(round(cx)), int(round(cy))), int(round(r)), 0, t)
-    polys = []
+    polys, dropped, extra = [], 0, []
     if contours:
-        cnts, _ = cv2.findContours(rest, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+        cnts, _ = cv2.findContours(rest, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         for c in cnts:
             if cv2.contourArea(c) < min_area and cv2.arcLength(c, True) < 10:
+                continue
+            pts = c.reshape(-1, 2)
+            # mảnh dư dọc nét đã dò (viền nét dày, bậc thang của nét xiên, vành đường tròn) → bỏ
+            if _near_traced(pts, lines, circ, t / 2 + 1.5) >= 0.9:
+                dropped += 1
+                continue
+            (rcx, rcy), (rw, rh), _ = cv2.minAreaRect(c)
+            if min(rw, rh) <= sw + 2 and max(rw, rh) >= min_len / 2:
+                # mảnh mảnh và thẳng → một đoạn thẳng theo tâm nét
+                bx, by, bw, bh = cv2.boundingRect(c)
+                sub = rest[by:by + bh, bx:bx + bw]
+                sy, sx = np.nonzero(sub)
+                vx, vy, cx, cy = cv2.fitLine(np.column_stack([sx + bx, sy + by]).astype(np.float32),
+                                             cv2.DIST_L2, 0, 0.01, 0.01).ravel()
+                tt = (sx + bx - cx) * vx + (sy + by - cy) * vy
+                extra.append((float(cx + vx * tt.min()), float(cy + vy * tt.min()),
+                              float(cx + vx * tt.max()), float(cy + vy * tt.max())))
                 continue
             ap = cv2.approxPolyDP(c, eps_ratio * cv2.arcLength(c, True) + 0.8, True)
             if 2 <= len(ap) <= max_vertices:
                 polys.append([tuple(map(float, p[0])) for p in ap])
+    if extra:
+        lines = _merge_fit(lines + extra, lx, ly, band, gap=max_gap * 2, snap_deg=snap_deg)
+    lines = _snap_junctions(lines, sw / 2 + 1.5)
     return {"lines": lines, "circles": circ, "polylines": polys,
-            "stats": {"duong_thang": len(lines), "duong_tron": len(circ), "polyline": len(polys)}}
+            "stats": {"duong_thang": len(lines), "duong_tron": len(circ), "polyline": len(polys),
+                      "bo_manh_du": dropped, "be_rong_net_px": round(sw, 2)}}
 
 
 def to_spec(tr, shape, box, mm_px=None, title="anh"):
@@ -113,8 +330,8 @@ def to_spec(tr, shape, box, mm_px=None, title="anh"):
     k = float(mm_px or 1.0)
     H = y1 - y0
 
-    def P(x, y):
-        return [round((x - x0) * k, 4), round((H - (y - y0)) * k, 4)]
+    def P(x, y):                       # tâm pixel: cột x phủ [x, x+1) → tọa độ x + 0,5
+        return [round((x + 0.5 - x0) * k, 4), round((H - (y + 0.5 - y0)) * k, 4)]
     ev = "scaled" if mm_px else "inferred"
     ents = []
     for i, (a, b, c, d) in enumerate(tr["lines"]):
@@ -144,7 +361,7 @@ def rasterize(spec, shape, box, mm_px=None, thick=2):
     H = y1 - y0
 
     def P(p):
-        return int(round(p[0] / k + x0)), int(round(y0 + H - p[1] / k))
+        return int(round(p[0] / k + x0 - 0.5)), int(round(y0 + H - p[1] / k - 0.5))
     for e in spec["entities"]:
         t = e["type"]
         if t == "line":

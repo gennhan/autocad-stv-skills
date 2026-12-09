@@ -838,6 +838,7 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
             rep.metrics["dxf_trung_gian"] = str(dxf)
         else:
             w.save(out)
+        _frame_fit(w.doc, rep)
         if preview:
             _preview(w.doc, out, rep)
     elif backend == "com":
@@ -848,9 +849,12 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
             render(spec, w, rep)
             w.save(out)
             s.close_doc(w.doc)
-            if preview:
+            if preview or spec["metadata"].get("khung"):
                 from lib import dwg_doc
-                _preview(dwg_doc.load(out, s)[0], out, rep)
+                doc = dwg_doc.load(out, s)[0]
+                _frame_fit(doc, rep)
+                if preview:
+                    _preview(doc, out, rep)
     else:
         raise SystemExit(f"backend chưa hỗ trợ: {backend} (MCP sẽ thêm khi có danh sách tool nodal-acad)")
     rep.check("file_ra", out.is_file() and out.stat().st_size > 0, f"{out}")
@@ -858,6 +862,18 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     if report_path:
         rep.write(report_path)
     return rep
+
+
+def _frame_fit(doc, rep):
+    from lib import tcvn_audit
+    try:
+        fit = tcvn_audit.check_frame_fit(doc, rep)
+    except Exception as exc:
+        rep.check("trong_khung", False, f"không kiểm được hình trong khung: {exc}", "canh_bao")
+        return
+    if fit and fit["ngoai"]:
+        rep.next_actions.append("Hình ra ngoài khung: tăng metadata.drawing_scale (vd drawing_scale '=k' rồi "
+                                "--param k=2 → 1:2) hoặc chọn khổ lớn hơn, rồi vẽ lại.")
 
 
 def _preview(doc, out, rep):

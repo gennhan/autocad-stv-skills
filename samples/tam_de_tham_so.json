@@ -5,11 +5,12 @@
   "units": "mm",
   "profile": "thiet-ke",
   "kho_giay": "A4",
-  "nguon": "Mẫu GĐ7: vẽ lại khi đổi kích thước bằng draw_spec --param L=200",
-  "khung": {"kho": "A4", "mau": "TK", "goc": [-38, -150]},
-  "title_block": {"ten": "TẤM ĐẾ", "ky_hieu": "TD-01", "vat_lieu": "CT3", "ty_le": "1:1"}
+  "nguon": "Mẫu GĐ7: vẽ lại khi đổi kích thước bằng draw_spec --param L=200; tấm lớn không vừa A4 ở 1:1 thì thêm --param k=2 (tỷ lệ 1:k, khung và chữ đổi theo)",
+  "drawing_scale": "=k",
+  "khung": {"kho": "A4", "mau": "TK", "goc": ["=L/2-123*k", "=B/2-200*k"]},
+  "title_block": {"ten": "TẤM ĐẾ", "ky_hieu": "TD-01", "vat_lieu": "CT3", "ty_le": "1:{k}"}
  },
- "params": {"L": 160, "B": 100, "a": 15, "d": 11, "D": 30, "s": 8},
+ "params": {"L": 160, "B": 100, "a": 15, "d": 11, "D": 30, "s": 8, "k": 1},
  "blocks": {
   "LO_BAT": {
    "base": [0, 0],
@@ -27,14 +28,14 @@
   {"id": "lo4", "type": "insert", "name": "LO_BAT", "point": ["=a", "=B-a"], "layer": "Net dam"},
   {"id": "lo-giua", "type": "circle", "center": ["=L/2", "=B/2"], "radius": "=D/2", "evidence_level": "known"},
   {"id": "tam-giua", "type": "center_mark", "center": ["=L/2", "=B/2"], "radius": "=D/2"},
-  {"id": "kt-dai", "type": "linear_dimension", "p1": [0, "=B"], "p2": ["=L", "=B"], "dimline": ["=L/2", "=B+22"]},
-  {"id": "kt-buoc-x", "type": "linear_dimension", "p1": ["=a", "=B-a"], "p2": ["=L-a", "=B-a"], "dimline": ["=L/2", "=B+10"]},
-  {"id": "kt-cao", "type": "linear_dimension", "p1": [0, 0], "p2": [0, "=B"], "dimline": [-14, "=B/2"], "angle": 90},
-  {"id": "kt-buoc-y", "type": "linear_dimension", "p1": ["=a", "=a"], "p2": ["=a", "=B-a"], "dimline": [-7, "=B/2"], "angle": 90},
-  {"id": "kt-mep", "type": "linear_dimension", "p1": ["=L-a", "=a"], "p2": ["=L", 0], "dimline": ["=L-a/2", -10]},
+  {"id": "kt-dai", "type": "linear_dimension", "p1": [0, "=B"], "p2": ["=L", "=B"], "dimline": ["=L/2", "=B+22*k"]},
+  {"id": "kt-buoc-x", "type": "linear_dimension", "p1": ["=a", "=B-a"], "p2": ["=L-a", "=B-a"], "dimline": ["=L/2", "=B+10*k"]},
+  {"id": "kt-cao", "type": "linear_dimension", "p1": [0, 0], "p2": [0, "=B"], "dimline": ["=-14*k", "=B/2"], "angle": 90},
+  {"id": "kt-buoc-y", "type": "linear_dimension", "p1": ["=a", "=a"], "p2": ["=a", "=B-a"], "dimline": ["=-7*k", "=B/2"], "angle": 90},
+  {"id": "kt-mep", "type": "linear_dimension", "p1": ["=L-a", "=a"], "p2": ["=L", 0], "dimline": ["=L-a/2", "=-10*k"]},
   {"id": "kt-lo", "type": "diameter_dimension", "center": ["=L-a", "=a"], "chord": ["=L-a+d/2*cos(45)", "=a-d/2*sin(45)"], "text": "4 lỗ Ø{d}"},
   {"id": "kt-lo-giua", "type": "diameter_dimension", "center": ["=L/2", "=B/2"], "chord": ["=L/2+D/2*cos(45)", "=B/2+D/2*sin(45)"]},
-  {"id": "ghi-day", "type": "text", "text": "Chiều dày tấm {s}", "point": [0, -30]}
+  {"id": "ghi-day", "type": "text", "text": "Chiều dày tấm s = {s}", "point": [0, "=-30*k"], "height": "=3.5*k"}
  ],
  "constraints": [
   {"id": "lo-trong-tam", "type": "trong_bao", "entities": ["lo-giua"], "bao": "bao"},

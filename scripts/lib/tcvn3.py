@@ -50,9 +50,30 @@ def is_upper_font(font):
     return stem.lower().startswith("vn") and stem.endswith("H")
 
 
+_VN_UNICODE = re.compile(r"[ĂăĐđĨĩŨũƠơƯưẠ-ỹ]")
+_COMMON_SYMBOLS = {0xD7, 0xD8}           # × và Ø: gặp thường xuyên trong bản vẽ Unicode (TCVN3 là ì, ỉ)
+
+
 def looks_tcvn3(text):
-    """Chuỗi có ký tự đặc trưng TCVN3 (dùng khi không biết font, ví dụ DWG cũ)."""
-    return any(ord(c) in _MAP and ord(c) not in (0x2212, 0x03BC) for c in text or "")
+    """Chuỗi trông như TCVN3 (dùng khi không biết font, ví dụ DWG cũ).
+    Chữ Unicode tiếng Việt cũng có các ký tự Latin-1 trùng vùng mã TCVN3 (é, ê, á, ô…), nên:
+    - có chữ Việt Unicode ngoài Latin-1 (ă, đ, ơ, ư, ấ, ế…) → không phải TCVN3;
+    - dấu hiệu mạnh: ký tự 0xA1–0xBE (¡ ¢ £ … ® µ ¸ ¹ – là Ă Â Ê Ô Ơ Ư Đ ă â ê ô ơ ư đ à á ạ… trong TCVN3),
+      hầu như không xuất hiện trong chữ Unicode;
+    - còn lại cần ≥ 2 ký tự đặc trưng (bỏ qua × và Ø) – một chữ 'é' đơn lẻ không đủ."""
+    s = text or ""
+    if _VN_UNICODE.search(s):
+        return False
+    codes = [ord(c) for c in s if ord(c) in _MAP and ord(c) not in (0x2212, 0x03BC)]
+    if any(0xA1 <= o <= 0xBE for o in codes):
+        return True
+    # chữ hoa Latin-1 (Õ, Ð, Ç…) dính liền chữ thường: 'tiÕt', 'ThÐp' – chữ Unicode không viết hoa giữa từ
+    for i, c in enumerate(s):
+        o = ord(c)
+        if 0xC6 <= o <= 0xDE and o in _MAP and o not in _COMMON_SYMBOLS and any(
+                0 <= j < len(s) and s[j].islower() for j in (i - 1, i + 1)):
+            return True
+    return sum(1 for o in codes if o not in _COMMON_SYMBOLS) >= 2
 
 
 def decode(text, font=""):

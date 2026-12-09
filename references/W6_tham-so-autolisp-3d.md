@@ -60,7 +60,10 @@ Cấu trúc file `.lsp`:
 
 - Entity hỗ trợ: line, polyline, rectangle, circle, arc, center_mark, text, mtext, 5 kiểu kích thước (kể cả DIMLFAC, ẩn đường gióng, dung sai, làm tròn, số lẻ, vị trí chữ), hatch, spline, ellipse, mleader, balloon, roughness, gdt (+ leader gắn vào khung dung sai), table, parts_list, insert, solid3d, khung.
 - Chữ ngoài ASCII ghi dạng `\U+XXXX`, nên chạy được bất kể bảng mã AutoCAD dùng đọc `.lsp`.
-- Chữ kích thước ghi đè (nếu có) và nội dung bảng/bảng kê là chuỗi tĩnh (tính từ giá trị tham số lúc sinh).
+- Tỷ lệ bản vẽ là tham số (`"drawing_scale": "=k"`, `params.k`): khung và khung tên chèn với tỷ lệ `p:k`, vị trí khung theo biểu thức, DIMSCALE/LTSCALE, cỡ ký hiệu nhám, mũi tên/chữ leader đều nhân `p:k`. Đổi `k` trong .lsp rồi gõ lại STV_VE là đổi tỷ lệ. Chữ và khoảng cách đường kích thước muốn to theo tỷ lệ thì ghi biểu thức có `k` (`"height": "=3.5*k"`, `"dimline": ["=L/2", "=B+22*k"]`) – xem `samples/tam_de_tham_so.json`.
+- Chữ có `{tham số}` được ghép khi chạy bằng `(strcat … (stv:fmt p:s) …)` (4 số lẻ, bỏ số 0 thừa, dấu phẩy): text, mtext, leader, thuộc tính khung tên (vd `"ty_le": "1:{k}"`), thuộc tính block, chữ kích thước ghi đè nguyên văn. Chữ kích thước có trị số trùng hình đo (`"4 lỗ Ø{d}"` → `4 lỗ <>`) vốn tự đổi theo hình.
+- Còn tĩnh: nội dung bảng/bảng kê (tính từ giá trị tham số lúc sinh).
+- Tấm lớn hơn khổ ở 1:1: `draw_spec`/`inspect_dwg` báo `trong_khung` (lỗi); vẽ lại với `--param k=2`.
 - `--chay`: mở phiên AutoCAD riêng, bản vẽ trống, thêm tạm thư mục `.lsp` vào TRUSTEDPATHS (trả lại sau), nạp và gọi `STV_VE` trong `vl-catch-all-apply`, ghi lỗi LISP (nếu có) vào báo cáo. Sau đó vẽ cùng spec bằng `draw_spec --backend com` và đối chứng hai DWG (`dwg_compare`, chế độ `dung_lai`, kèm thể tích khối 3D).
 
 ## 5. Kiểm (09/12/2026, AutoCAD 2027, phiên riêng)

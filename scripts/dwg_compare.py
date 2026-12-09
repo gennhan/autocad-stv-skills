@@ -2,8 +2,9 @@
 """W5 – đối chứng hai bản vẽ (nguồn ↔ đích): số entity mỗi không gian, phân bố loại, kích thước và trị số đo,
 layer, block, nội dung chữ, bao hình.
 
-  py -3.14 -X utf8 scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do chep|dung_lai] [--report r.json]
---che-do chep (mặc định): bản sao phải giống hệt. dung_lai: dựng lại qua spec/sửa TCVN, chỉ kích thước và bao hình
+  py -3.14 -X utf8 scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do chep|chep_dang_dung|dung_lai] [--report r.json]
+--che-do chep (mặc định): bản sao phải giống hệt, đủ mọi định nghĩa (block, layer, kiểu, linetype) kể cả không
+dùng. chep_dang_dung: định nghĩa không dùng được phép thiếu. dung_lai: dựng lại qua spec/sửa TCVN, chỉ kích thước và bao hình
 là bắt buộc."""
 import argparse
 import sys
@@ -38,7 +39,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Đối chứng hai bản vẽ DWG/DXF.")
     ap.add_argument("--a", required=True, help="Bản vẽ nguồn")
     ap.add_argument("--b", required=True, help="Bản vẽ đích")
-    ap.add_argument("--che-do", choices=["chep", "dung_lai"], default="chep")
+    ap.add_argument("--che-do", choices=["chep", "chep_dang_dung", "dung_lai"], default="chep")
     ap.add_argument("--dung-sai", type=float, default=0.01, help="Dung sai bao hình (đơn vị bản vẽ)")
     ap.add_argument("--report")
     ap.add_argument("--version")

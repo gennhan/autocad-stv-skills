@@ -109,7 +109,9 @@ def text_regions(ink, s, line_mask):
 
 
 def _merge_regions(regions):
-    """Gộp vùng chữ cùng dòng (chồng ≥ 60 % chiều cao, khe < 0,9 × chiều cao) – chữ lớn có khoảng cách từ rộng."""
+    """Gộp vùng chữ cùng dòng (chồng ≥ 60 % chiều cao, khe < 0,9 × chiều cao) – chữ lớn có khoảng cách từ rộng.
+    Gộp cả hai nửa trên/dưới của một dòng chữ bị nét dài cắt ngang (nét bị xóa trước khi tìm chữ để lại khe mảnh):
+    chồng ≥ 60 % bề ngang, khe dọc < 0,3 × chiều cao lớn hơn."""
     out = [list(r) for r in regions]
     changed = True
     while changed:
@@ -124,7 +126,12 @@ def _merge_regions(regions):
                 ha, hb = ay1 - ay0, by1 - by0
                 ov = min(ay1, by1) - max(ay0, by0)
                 gap = max(ax0, bx0) - min(ax1, bx1)
-                if ov >= 0.6 * min(ha, hb) and gap < 0.9 * max(ha, hb):
+                wa, wb = ax1 - ax0, bx1 - bx0
+                hov = min(ax1, bx1) - max(ax0, bx0)
+                vgap = max(ay0, by0) - min(ay1, by1)
+                same_line = ov >= 0.6 * min(ha, hb) and gap < 0.9 * max(ha, hb)
+                split = hov >= 0.6 * min(wa, wb) and -0.1 * max(ha, hb) <= vgap < 0.3 * max(ha, hb)
+                if same_line or split:
                     out[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]), a[4]]
                     out.pop(j)
                     changed = True
@@ -308,8 +315,10 @@ def _seg_dist(l, px, py):
 
 # ---------------------------------------------------------------- tổng hợp
 
-def trace(ink, s, frame_mm=None, title_mm=None):
-    """→ dict: lines [(x1,y1,x2,y2,bề dày mm, kiểu, lớp)], circles, arcs, text_regions, stats (mm, y xuống)."""
+def trace(ink, s, frame_mm=None, title_mm=None, not_text=()):
+    """→ dict: lines [(x1,y1,x2,y2,bề dày mm, kiểu, lớp)], circles, arcs, text_regions, stats (mm, y xuống).
+    not_text: hộp (x0, y0, x1, y1) mm mà agent đã xác định KHÔNG phải chữ (ghi "" trong chu.json) – mực trong đó
+    trả lại cho bước đồ nét thay vì bị loại cùng vùng chữ."""
     # đường tròn trước: vòng lớn (r ≥ 3 mm) xóa khỏi mực rồi mới tìm chữ (vòng bị đường tâm cắt thành cung nhỏ dễ
     # bị nhận là chữ); vòng nhỏ nằm trong vùng chữ là chữ O/0, ngoài vùng chữ là lỗ
     circles_all = find_circles(ink, s)
@@ -322,6 +331,16 @@ def trace(ink, s, frame_mm=None, title_mm=None):
         cv2.morphologyEx(ink2, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (kl6, 1))),
         cv2.morphologyEx(ink2, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, kl6))))
     regions, text_ink = text_regions(ink2, s, very_long)
+    restored = 0
+    for bx0, by0, bx1, by1 in not_text:
+        hit = [r for r in regions if r[0] < bx1 and r[2] > bx0 and r[1] < by1 and r[3] > by0
+               and (min(r[2], bx1) - max(r[0], bx0)) * (min(r[3], by1) - max(r[1], by0))
+               >= 0.5 * (r[2] - r[0]) * (r[3] - r[1])]
+        regions = [r for r in regions if r not in hit]
+        X0, Y0 = max(0, int(bx0 * s) - 2), max(0, int(by0 * s) - 2)
+        X1, Y1 = int(bx1 * s) + 3, int(by1 * s) + 3
+        text_ink[Y0:Y1, X0:X1] = 0
+        restored += 1 if hit else 0
     small = [c for c in circles_all if c[2] < 3 * s and not any(
         x0 * s <= c[0] <= x1 * s and y0 * s <= c[1] <= y1 * s for x0, y0, x1, y1, _ in regions)]
     full_circles = big + small
@@ -338,6 +357,7 @@ def trace(ink, s, frame_mm=None, title_mm=None):
     diag, circ_px, arc_px, dashed_px = _curves(rest, s)
     circ_px = full_circles + circ_px
     diag = [d for d in diag if min(d[4], 180 - d[4]) >= 3 and abs(d[4] - 90) >= 3]
+    diag = _merge_collinear(diag, s)
 
     widths = [t for *_, t, k in H + V if k == "lien"]
     thr = _thick_threshold(widths) if widths else 1.5
@@ -372,7 +392,8 @@ def trace(ink, s, frame_mm=None, title_mm=None):
             "text_regions": regions,
             "stats": {"nguong_dam_mm": round(thr / s, 3), "so_net_ngang": len(H), "so_net_dung": len(V),
                       "so_net_xien": len(diag), "so_gach_mat_cat": int(sum(hatch)), "so_tron": len(circles),
-                      "so_cung": len(arcs), "so_tron_tam": len(center_circles), "so_vung_chu": len(regions)}}
+                      "so_cung": len(arcs), "so_tron_tam": len(center_circles), "so_vung_chu": len(regions),
+                      "vung_tra_lai_net": restored}}
 
 
 def _thick_threshold(widths):
@@ -389,15 +410,60 @@ def _thick_threshold(widths):
     return thr
 
 
+def _perp(l, px, py):
+    """Khoảng cách từ điểm tới ĐƯỜNG THẲNG chứa đoạn l (không kẹp vào đoạn)."""
+    x1, y1, x2, y2 = l[:4]
+    L = math.hypot(x2 - x1, y2 - y1) or 1.0
+    return abs((px - x1) * (y2 - y1) - (py - y1) * (x2 - x1)) / L
+
+
+def _merge_collinear(diag, s, ang=2.0, tol_mm=0.4, gap_mm=2.5):
+    """Gộp đoạn xiên thẳng hàng (cùng góc ±ang°, lệch pháp tuyến ≤ tol_mm, hở ≤ gap_mm): đường dẫn/nét xiên bị nét
+    khác cắt qua (nét đứt, đường tâm, viền) vỡ thành nhiều khúc. Gạch mặt cắt song song nhưng lệch pháp tuyến nên
+    không bị gộp."""
+    segs = [list(d) for d in diag]
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(segs)):
+            a = segs[i]
+            L = math.hypot(a[2] - a[0], a[3] - a[1])
+            if L < 1e-9:
+                continue
+            ux, uy = (a[2] - a[0]) / L, (a[3] - a[1]) / L
+            for j in range(i + 1, len(segs)):
+                b = segs[j]
+                da = abs(a[4] - b[4]) % 180
+                if min(da, 180 - da) > ang:
+                    continue
+                if max(_perp(a, b[0], b[1]), _perp(a, b[2], b[3])) > tol_mm * s:
+                    continue
+                tb = sorted(((b[0] - a[0]) * ux + (b[1] - a[1]) * uy, (b[2] - a[0]) * ux + (b[3] - a[1]) * uy))
+                if tb[0] > L + gap_mm * s or tb[1] < -gap_mm * s:
+                    continue
+                # đoạn mới nối hai đầu xa nhất (phương lấy theo cả hai khúc, không giữ phương của khúc đầu)
+                pts = [(a[0], a[1]), (a[2], a[3]), (b[0], b[1]), (b[2], b[3])]
+                p, q = max(((p, q) for p in pts for q in pts), key=lambda pq: math.dist(*pq))
+                deg = math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) % 180
+                segs[i] = [p[0], p[1], q[0], q[1], deg]
+                segs.pop(j)
+                changed = True
+                break
+            if changed:
+                break
+    return [tuple(x) for x in segs]
+
+
 def _hatch_flags(diag, s):
-    """Đoạn xiên thuộc gạch mặt cắt: có ≥ 2 đoạn khác cùng góc (±2°) cách nhau 1–6 mm."""
+    """Đoạn xiên thuộc gạch mặt cắt: có ≥ 2 đoạn khác cùng góc (±2°) cách nhau 1–6 mm theo pháp tuyến (đoạn thẳng
+    hàng – khúc của cùng một nét – không tính)."""
     flags = []
     for i, a in enumerate(diag):
         cnt = 0
         for j, b in enumerate(diag):
             if i == j or abs(a[4] - b[4]) > 2:
                 continue
-            d = _seg_dist(a, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+            d = _perp(a, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
             if 0.8 * s <= d <= 6 * s:
                 cnt += 1
         flags.append(cnt >= 2)

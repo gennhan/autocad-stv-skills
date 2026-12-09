@@ -39,6 +39,10 @@ def plan(doc, kho=None, layout_name="Model", margin=10.0):
     if (bw >= bh) != (W >= H):
         W, H = H, W
     s = min((W - 2 * margin) / bw, (H - 2 * margin) / bh)
+    # nới hộp thêm 1,5 mm giấy mỗi phía: nét nằm đúng mép bao hình (cạnh hình chữ nhật) không bị cắt nửa bề rộng
+    pad = 1.5 / s
+    x0, y0, x1, y1 = ext = (x0 - pad, y0 - pad, x1 + pad, y1 + pad)
+    s = min((W - 2 * margin) / (x1 - x0), (H - 2 * margin) / (y1 - y0))
     return {"box": ext, "page": (W, H), "margin": margin, "scale": s, "k": 1.0 / s,
             "nguon": f"không có khung: khổ {kho or 'A3'}, thu/phóng vừa lề {margin:g} mm", "layout": lay}
 

@@ -6,7 +6,7 @@
   "profile": "thiet-ke",
   "kho_giay": "A4",
   "nguon": "Đề bài eval w4-ve-tu-mo-ta (mẫu tổng hợp)",
-  "khung": {"kho": "A4", "mau": "TK", "goc": [-38, -150]},
+  "khung": {"kho": "A4", "mau": "TK", "goc": [-43, -150]},
   "title_block": {"ten": "TẤM ĐẾ", "ky_hieu": "TD-01", "vat_lieu": "CT3", "ty_le": "1:1"}
  },
  "entities": [

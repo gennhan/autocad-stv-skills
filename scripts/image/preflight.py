@@ -190,10 +190,79 @@ def exif_orientation(path):
         return None
 
 
-def gate(rep, img, profile="general", units=None, anchors=None, min_short_edge=700, path=None):
+UNIT_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
+
+
+def anchor_scales(anchors, units=None):
+    """Mỗi mốc có ≥ 2 source_points: [{id, px, do_dai, px_tren_don_vi}] – px = khoảng cách hai điểm ảnh đầu, độ dài
+    = khoảng cách hai cad_points (hoặc 'value'), quy về đơn vị khai (units của mốc khác thì đổi)."""
+    recs = anchors.get("anchors", anchors.get("calibration", anchors.get("views", []))) if anchors else []
+    if not isinstance(recs, list) or (not recs and anchors and anchors.get("source_points")):
+        recs = [anchors] if anchors and anchors.get("source_points") else []
+    out = []
+    for i, r in enumerate(recs):
+        sp, cp = r.get("source_points") or [], r.get("cad_points") or []
+        rid = r.get("id", f"moc{i + 1}")
+        if len(sp) < 2:
+            out.append({"id": rid, "loi": "thiếu source_points (cần 2 điểm ảnh)"})
+            continue
+        px = math.dist(sp[0][:2], sp[1][:2])
+        if len(cp) >= 2:
+            L = math.dist(cp[0][:2], cp[1][:2])
+        elif r.get("value") is not None:
+            L = float(r["value"])
+        else:
+            out.append({"id": rid, "loi": "thiếu cad_points/value (độ dài thật)"})
+            continue
+        u, base = r.get("units"), units
+        if u in UNIT_MM and base in UNIT_MM:
+            L *= UNIT_MM[u] / UNIT_MM[base]
+        if px <= 0 or L <= 0:
+            out.append({"id": rid, "loi": "độ dài bằng 0"})
+            continue
+        out.append({"id": rid, "px": round(px, 3), "do_dai": round(L, 4), "px_tren_don_vi": px / L})
+    return out
+
+
+def check_anchors(rep, anchors, units, profile, dpi=None, ty_le=None, tol=0.02):
+    """Mốc phải đo được và nhất quán với nhau (px/đơn vị lệch ≤ tol so với trung vị); có dpi + tỷ lệ khai thì tỷ lệ
+    suy ra từ mốc phải khớp. Mức lỗi theo profile: strict → chan, hybrid → can_duyet, còn lại → canh_bao."""
+    lvl = {"strict-dimensioned": "chan", "hybrid": "can_duyet"}.get(profile, "canh_bao")
+    sc = anchor_scales(anchors, units)
+    bad = [a for a in sc if "loi" in a]
+    ok = [a for a in sc if "loi" not in a]
+    rep.check("moc_do_duoc", not bad, f"mốc không đo được: {[(a['id'], a['loi']) for a in bad]}", lvl)
+    info = {"moc": [{k: (round(v, 5) if isinstance(v, float) else v) for k, v in a.items()} for a in sc]}
+    if len(ok) >= 2:
+        vals = sorted(a["px_tren_don_vi"] for a in ok)
+        med = vals[len(vals) // 2] if len(vals) % 2 else (vals[len(vals) // 2 - 1] + vals[len(vals) // 2]) / 2
+        dev = {a["id"]: round(a["px_tren_don_vi"] / med - 1, 5) for a in ok}
+        worst = max(abs(v) for v in dev.values())
+        rep.check("moc_nhat_quan", worst <= tol, f"các mốc cho tỷ lệ px/đơn vị lệch nhau tới {worst:.2%} (cho phép "
+                  f"{tol:.0%}): {dev} – số ghi đọc sai, điểm đặt lệch hoặc ảnh méo phối cảnh", lvl)
+        info |= {"px_tren_don_vi": round(med, 5), "lech_tuong_doi": dev}
+    elif len(ok) == 1:
+        rep.check("moc_nhat_quan", False, "chỉ 1 mốc: không kiểm chéo được – thêm mốc thứ hai (khác phương nếu có thể)",
+                  "canh_bao" if lvl != "canh_bao" else "thong_tin")
+        info["px_tren_don_vi"] = round(ok[0]["px_tren_don_vi"], 5)
+    if ok and dpi and units in UNIT_MM:
+        px_mm_paper = dpi / 25.4
+        k = px_mm_paper / (info["px_tren_don_vi"] / UNIT_MM[units])       # mẫu số tỷ lệ 1:k
+        info["ty_le_suy_ra"] = f"1:{k:.3g}" if k >= 1 else f"{1 / k:.3g}:1"
+        if ty_le:
+            from pdf.common import parse_scale
+            kd = parse_scale(ty_le)
+            if kd:
+                rep.check("moc_ty_le", abs(k / kd - 1) <= max(tol, 0.03), f"tỷ lệ suy từ mốc và dpi {info['ty_le_suy_ra']}"
+                          f" ≠ tỷ lệ khai {ty_le} (dpi {dpi:g})", lvl)
+    return info
+
+
+def gate(rep, img, profile="general", units=None, anchors=None, min_short_edge=700, path=None, dpi=None,
+         ty_le=None, anchor_tol=0.02):
     """Kiểm đầu vào trước khi dựng (kế thừa preflight_image_redraw của repo tham khảo). Ghi vào Report rep.
     strict-dimensioned: thiếu đơn vị vật lý hoặc mốc hiệu chuẩn → blocked; hybrid thiếu → cần duyệt.
-    Ngưỡng chất lượng là kinh nghiệm: chỉ cảnh báo."""
+    Có mốc: kiểm mốc đo được và nhất quán (check_anchors). Ngưỡng chất lượng là kinh nghiệm: chỉ cảnh báo."""
     q = quality(img)
     h, w = img.shape[:2]
     rep.check("anh_doc_duoc", True, "", "thong_tin")
@@ -224,6 +293,7 @@ def gate(rep, img, profile="general", units=None, anchors=None, min_short_edge=7
     elif profile == "hybrid":
         rep.check("don_vi_moc", physical and n_anchor > 0, "hybrid thiếu đơn vị hoặc mốc hiệu chuẩn: vùng có kích "
                   "thước cần duyệt", "can_duyet")
+    moc = check_anchors(rep, anchors, units, profile, dpi, ty_le, anchor_tol) if n_anchor else {}
     rep.metrics["preflight"] = q | {"exif_orientation": ori, "so_moc": n_anchor, "don_vi_khai": units or "unknown",
-                                    "profile": profile}
+                                    "profile": profile} | ({"kiem_moc": moc} if moc else {})
     return q

@@ -5,7 +5,9 @@
   py -3.14 scripts/inspect_dwg.py --dwg outputs/mau.dwg --report outputs/mau_inspect.json [--kho-giay A3]
   py -3.14 scripts/inspect_dwg.py --dwg ra.dwg --spec ra.spec.json          # lấy units, required_layers, cấm từ spec
   py -3.14 scripts/inspect_dwg.py --dwg ra.dwg --chi-hinh-hoc --don-vi mm --layer-bat-buoc "Net dam,Duong tam"
-Ngoài ra kiểm: số entity mỗi layout, đối tượng nằm xa vùng chính, chữ có ký tự thay thế (?, U+FFFD), khối 3D."""
+Ngoài ra kiểm: số entity mỗi layout, đối tượng nằm xa vùng chính, chữ có ký tự thay thế (?, U+FFFD), khối 3D, và
+khi model có block khung STV_KHUNG_A*: mọi đối tượng phải nằm trong khung trong (trong_khung, lỗi), không đè lên
+khung tên (canh_bao)."""
 import argparse
 import re
 import sys
@@ -13,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import config, tcvn_setup  # noqa: E402
+from lib import config, khung, tcvn_setup  # noqa: E402
 from lib.acad_link import ComSession, com_retry  # noqa: E402
 from lib.report import Report  # noqa: E402
 
@@ -44,6 +46,7 @@ def collect(doc):
     dimstyles = [doc.DimStyles.Item(i).Name for i in range(doc.DimStyles.Count)]
     by_type, by_layer, dims = Counter(), Counter(), []
     boxes, bad_text, solids = [], [], []
+    frames, title_boxes = [], []
     ms = doc.ModelSpace
     for i in range(com_retry(lambda: ms.Count)):
         e = com_retry(lambda i=i: ms.Item(i))
@@ -55,6 +58,8 @@ def collect(doc):
             boxes.append((t, e.Handle, lo[0], lo[1], hi[0], hi[1]))
         except Exception:
             pass
+        if t == "AcDbBlockReference":
+            _frame_ref(e, frames, title_boxes)
         if t in ("AcDbText", "AcDbMText"):
             s = e.TextString
             if BAD_GLYPH.search(s or ""):
@@ -86,7 +91,63 @@ def collect(doc):
             lays[lay.Name] = com_retry(lambda lay=lay: lay.Block.Count)
     return {"layers": layers, "text_styles": styles, "dim_styles": dimstyles, "entities_by_type": dict(by_type),
             "entities_by_layer": dict(by_layer), "dimensions": dims, "sysvars": sysvars, "layouts": lays,
-            "chu_ky_tu_loi": bad_text, "khoi_3d": solids, "doi_tuong_xa": outliers(boxes)}
+            "chu_ky_tu_loi": bad_text, "khoi_3d": solids, "doi_tuong_xa": outliers(boxes),
+            "khung": frames, "khung_ten": title_boxes, "ngoai_khung": outside_frames(boxes, frames, title_boxes)}
+
+
+def _frame_ref(e, frames, title_boxes):
+    """Ghi nhận block khung STV_KHUNG_A* (gốc ở góc dưới-phải tờ giấy) và khung tên STV_KHUNG_TEN*."""
+    try:
+        name = e.EffectiveName
+    except Exception:
+        name = e.Name
+    up = name.upper()
+    names = khung.data()["ten_block"]
+    kho = next((k for k, n in names["khung"].items() if n.upper() == up), None)
+    if kho:
+        W, H, le = khung.paper(kho)
+        k = abs(float(e.XScaleFactor))
+        x, y = e.InsertionPoint[0], e.InsertionPoint[1]
+        sheet = (x - W * k, y, x, y + H * k)
+        inner = (sheet[0] + le["trai"] * k, sheet[1] + le["duoi"] * k, sheet[2] - le["phai"] * k,
+                 sheet[3] - le["tren"] * k)
+        frames.append({"handle": e.Handle, "kho": kho, "k": k, "giay": [round(v, 4) for v in sheet],
+                       "khung_trong": [round(v, 4) for v in inner]})
+    elif up in {n.upper() for n in names["khung_ten"].values()}:
+        try:
+            lo, hi = e.GetBoundingBox()
+            title_boxes.append({"handle": e.Handle, "bao": [lo[0], lo[1], hi[0], hi[1]]})
+        except Exception:
+            pass
+
+
+def outside_frames(boxes, frames, title_boxes, tol=0.5):
+    """{ngoai: [...], de_khung_ten: [...]}: đối tượng không nằm trọn trong khung trong nào (cho phép tol × k mm),
+    đối tượng có bao chồng lên khung tên. Không có khung → rỗng."""
+    if not frames:
+        return {"ngoai": [], "de_khung_ten": []}
+    skip = {f["handle"] for f in frames} | {t["handle"] for t in title_boxes}
+    out, over = [], []
+    for t, h, a, b, c, d in boxes:
+        if h in skip:
+            continue
+        inside = False
+        for f in frames:
+            x0, y0, x1, y1 = f["khung_trong"]
+            e = tol * f["k"]
+            if a >= x0 - e and b >= y0 - e and c <= x1 + e and d <= y1 + e:
+                inside = True
+                break
+        if not inside:
+            out.append({"loai": t, "handle": h, "bao": [round(v, 3) for v in (a, b, c, d)]})
+            continue
+        for tb in title_boxes:
+            x0, y0, x1, y1 = tb["bao"]
+            e = tol
+            if a < x1 - e and c > x0 + e and b < y1 - e and d > y0 + e:
+                over.append({"loai": t, "handle": h, "bao": [round(v, 3) for v in (a, b, c, d)]})
+                break
+    return {"ngoai": out, "de_khung_ten": over}
 
 
 def outliers(boxes, factor=10.0):
@@ -123,6 +184,20 @@ def check_requirements(info, rep, units=None, required=(), geometry_only=False, 
         acad = SPEC_TO_ACAD.get(t, t)
         bad = {k: n for k, n in info["entities_by_type"].items() if acad.lower() in k.lower()}
         rep.check(f"cam:{t}", not bad, f"loại bị cấm có trong bản vẽ: {bad}")
+
+
+def check_frame(info, rep):
+    """Hình phải nằm trong khung trong (lề 20/5 × k); đè khung tên là cảnh báo."""
+    fr = info.get("khung") or []
+    if not fr:
+        rep.check("trong_khung", True, "không có block khung STV trong model: bỏ qua", "thong_tin")
+        return
+    no = info["ngoai_khung"]["ngoai"]
+    desc = ", ".join(f"{f['kho']} k={f['k']:g} khung trong {f['khung_trong']}" for f in fr)
+    rep.check("trong_khung", not no, f"{len(no)} đối tượng ra ngoài khung trong ({desc}): {no[:5]}. Đổi tỷ lệ "
+              "(drawing_scale) hoặc khổ giấy lớn hơn.")
+    ov = info["ngoai_khung"]["de_khung_ten"]
+    rep.check("de_khung_ten", not ov, f"{len(ov)} đối tượng chồng lên khung tên: {ov[:5]}", "canh_bao")
 
 
 def compare(info, group, rep):
@@ -183,6 +258,7 @@ def main(argv=None):
             s.close_doc(doc)
     is_template = Path(a.dwg).suffix.lower() == ".dwt"
     rep.check("co_entity", sum(info["entities_by_type"].values()) > 0 or is_template, "ModelSpace rỗng")
+    check_frame(info, rep)
     compare(info, config.line_group(a.kho_giay, a.nhom_net), rep)
     units, req, forb, geo = a.don_vi, [x.strip() for x in a.layer_bat_buoc.split(",") if x.strip()], [], a.chi_hinh_hoc
     if a.spec:

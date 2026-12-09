@@ -7,6 +7,7 @@ import cv2
 import ezdxf
 import numpy as np
 import pymupdf
+import pytest
 
 from conftest import ROOT
 import draw_spec
@@ -31,7 +32,17 @@ def test_gate_blocks_strict_without_units(tmp_path):
     assert r.status == "blocked" and {"don_vi_vat_ly", "moc_hieu_chuan"} <= {c["name"] for c in r.checks if not c["ok"]}
     neo = tmp_path / "neo.json"
     neo.write_text(json.dumps({"calibration": [{"id": "w", "value": 100}]}), encoding="utf-8")
-    assert kiem_anh.run(str(src), "strict-dimensioned", "mm", str(neo), 300).status != "blocked"
+    r = kiem_anh.run(str(src), "strict-dimensioned", "mm", str(neo), 300)
+    assert r.status == "blocked" and "moc_do_duoc" in {c["name"] for c in r.checks if not c["ok"]}  # không có điểm ảnh
+    good = {"calibration": [{"id": "a", "source_points": [[0, 0], [200, 0]], "cad_points": [[0, 0], [100, 0]]},
+                            {"id": "b", "source_points": [[0, 0], [0, 101]], "cad_points": [[0, 0], [0, 50]]}]}
+    neo.write_text(json.dumps(good), encoding="utf-8")
+    r = kiem_anh.run(str(src), "strict-dimensioned", "mm", str(neo), 300)
+    assert r.status != "blocked" and r.metrics["preflight"]["kiem_moc"]["px_tren_don_vi"] == pytest.approx(2.01)
+    good["calibration"][1]["cad_points"] = [[0, 0], [0, 40]]          # mốc thứ hai đọc sai số ghi
+    neo.write_text(json.dumps(good), encoding="utf-8")
+    r = kiem_anh.run(str(src), "strict-dimensioned", "mm", str(neo), 300)
+    assert r.status == "blocked" and "moc_nhat_quan" in {c["name"] for c in r.checks if not c["ok"]}
     rep = image_to_dwg.run(str(src), str(tmp_path / "x.dxf"), profile="strict-dimensioned", min_edge=300)
     assert rep.status == "blocked" and not (tmp_path / "x.dxf").exists()
 

@@ -166,6 +166,60 @@ def find_frames(doc):
     return out
 
 
+def frame_fit(doc, tol=0.5):
+    """Đối tượng model nằm ngoài khung trong của block khung STV (lề 20/5 × k) và đối tượng chồng lên khung tên.
+    Chỉ xét khung là block STV_KHUNG_A* (khung vẽ bằng nét rời không tách được khỏi hình). Không có → None.
+    Trả {khung: [...], ngoai: [...], de_khung_ten: [...]}."""
+    from ezdxf import bbox
+    frames = [f for f in find_frames(doc) if f["nguon"].upper().startswith("BLOCK STV_KHUNG_A")]
+    if not frames:
+        return None
+    names = khung.data()["ten_block"]
+    frame_names = {n.upper() for n in names["khung"].values()}
+    title_names = {n.upper() for n in names["khung_ten"].values()}
+    le = khung.data()["kho_giay"]["le"]
+    inner = []
+    for f in frames:
+        g, k = f["giay"], f["k"]
+        inner.append(((g[0] + le["trai"] * k, g[1] + le["duoi"] * k, g[2] - le["phai"] * k, g[3] - le["tren"] * k), k))
+    titles, others = [], []
+    for e in doc.modelspace():
+        nm = e.dxf.name.upper() if e.dxftype() == "INSERT" else ""
+        if nm in frame_names:
+            continue
+        try:
+            b = bbox.extents([e], fast=True)
+        except Exception:
+            continue
+        if not b.has_data:
+            continue
+        box = (b.extmin.x, b.extmin.y, b.extmax.x, b.extmax.y)
+        (titles if nm in title_names else others).append((e, box))
+    out, over = [], []
+    for e, (a, b2, c, d) in others:
+        item = {"loai": e.dxftype(), "handle": e.dxf.handle, "bao": [round(v, 3) for v in (a, b2, c, d)]}
+        if not any(a >= x0 - tol * k and b2 >= y0 - tol * k and c <= x1 + tol * k and d <= y1 + tol * k
+                   for (x0, y0, x1, y1), k in inner):
+            out.append(item)
+        elif any(a < x1 - tol and c > x0 + tol and b2 < y1 - tol and d > y0 + tol for _, (x0, y0, x1, y1) in titles):
+            over.append(item)
+    return {"khung": [{"kho": f["kho"], "k": f["k"], "khung_trong": [round(v, 4) for v in r]}
+                      for f, (r, _) in zip(frames, inner)], "ngoai": out, "de_khung_ten": over}
+
+
+def check_frame_fit(doc, rep):
+    """Ghi hai mục kiểm trong_khung (lỗi) và de_khung_ten (cảnh báo) vào rep; không có khung STV thì bỏ qua."""
+    fit = frame_fit(doc)
+    if fit is None:
+        return None
+    no, ov = fit["ngoai"], fit["de_khung_ten"]
+    desc = ", ".join(f"{f['kho']} k={f['k']:g} khung trong {f['khung_trong']}" for f in fit["khung"])
+    rep.check("trong_khung", not no, f"{len(no)} đối tượng ra ngoài khung trong ({desc}): {no[:5]}. Đổi tỷ lệ "
+              "(metadata.drawing_scale) hoặc dùng khổ giấy lớn hơn.")
+    rep.check("de_khung_ten", not ov, f"{len(ov)} đối tượng chồng lên khung tên: {ov[:5]}", "canh_bao")
+    return fit
+
+
 def find_title_blocks(doc, frames):
     """Khung tên có thuộc tính ở góc dưới-phải mỗi khung: {tag: giá trị}. Không có thuộc tính → None."""
     res = []

@@ -45,7 +45,11 @@ ENTITY_FIELDS = {
     "roughness": ("point",),
     "gdt": ("point", "frames"),
     "parts_list": ("rows",),
+    "table": ("origin", "col_widths", "row_heights"),
 }
+# spec image-redraw v2 (repo tham khảo): layer tiếng Anh → layer TCVN; layer khác giữ tên, tự khai báo
+V2_LAYERS = {"OBJECT": "Net dam", "HIDDEN": "Net khuat", "CENTER": "Duong tam", "DIM": "Kich thuoc", "TEXT": "Chu",
+             "BORDER": "Khung ten", "TABLE": "Net manh", "CONSTRUCTION": "Phu tro", "ASSUMPTION": "Gia dinh"}
 POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord", "text_point", "major_axis")
 POSITIVE_FIELDS = ("radius", "height", "width", "size", "width_factor")
 
@@ -57,15 +61,55 @@ def load(path):
 
 
 def normalize(spec):
-    """Nhận cả spec image-redraw v2 cũ (schema_version 2.0): chỉ gắn schema, giữ nguyên nội dung."""
+    """Gán mặc định. Nhận cả spec image-redraw v2 (schema_version 2.0, repo tham khảo): gắn schema, đổi entity
+    `leader` → `mleader`, layer OBJECT/DIM/CENTER/TEXT… → layer TCVN, khai báo layer lạ, bỏ linetype không có."""
     if "schema" not in spec and str(spec.get("schema_version", "")).startswith("2"):
         spec["schema"] = SCHEMA
         spec.setdefault("_chuyen_doi", "từ image-redraw spec v2")
+        _from_v2(spec)
     spec.setdefault("metadata", {})
     for key in ("views", "calibration", "constraints", "layers", "entities"):
         spec.setdefault(key, [])
     spec.setdefault("validation", {})
+    for e in spec["entities"]:
+        if e.get("type") == "leader":          # leader v2 = đường dẫn + chữ → MULTILEADER có mũi tên
+            e["type"] = "mleader"
+            e.setdefault("text", "")
+            e.setdefault("dau", "mui_ten")
+            if "text_height" in e:
+                e.setdefault("height", e.pop("text_height"))
     return spec
+
+
+def _from_v2(spec):
+    notes = []
+    tcvn = config.tcvn_cad()
+    known_lt = {n for n in tcvn["linetypes"] if not n.startswith("_")} | {"Continuous", "CONTINUOUS", "BYLAYER"}
+    declared = {}
+    for l in spec.get("layers", []):
+        name = V2_LAYERS.get(str(l.get("name", "")).upper())
+        if name is None:
+            lt = l.get("linetype", "Continuous")
+            declared[l["name"]] = {"name": l["name"], "color": abs(int(l.get("color", 7))),
+                                   "linetype": lt if lt in known_lt else "Continuous", "net": "manh"}
+    for e in spec.get("entities", []):
+        lay = e.get("layer")
+        if lay and lay.upper() in V2_LAYERS:
+            e["layer"] = V2_LAYERS[lay.upper()]
+        elif lay and lay not in tcvn["layers"] and lay not in declared:
+            declared[lay] = {"name": lay, "color": 7, "linetype": "Continuous", "net": "manh"}
+        if "linetype" in e and e["linetype"] not in known_lt:
+            notes.append(f"{e.get('id')}: bỏ linetype {e.pop('linetype')!r}")
+        if e.get("type") == "table":
+            e.setdefault("text_height", 3.0)
+    spec["layers"] = list(declared.values())
+    val = spec.setdefault("validation", {})
+    if val.get("required_layers"):
+        val["required_layers"] = [V2_LAYERS.get(str(n).upper(), n) for n in val["required_layers"]]
+    meta = spec.setdefault("metadata", {})
+    meta.pop("text_style", None)            # kiểu chữ theo TCVN (Arial nghiêng); font khác: draw_spec --font
+    if notes:
+        spec["_ghi_chu_v2"] = notes
 
 
 def khung_list(meta):
@@ -270,6 +314,14 @@ def validate(spec, profile=None, spec_path=None):
                 bad.append(f"frames: {exc}")
         if t == "parts_list" and not (isinstance(e["rows"], list) and all(isinstance(r, dict) for r in e["rows"])):
             bad.append("rows (danh sách dict)")
+        if t == "table":
+            ws, hs = e["col_widths"], e["row_heights"]
+            if not (isinstance(ws, list) and ws and all(finite(v) and float(v) > 0 for v in ws)):
+                bad.append("col_widths (số dương)")
+            if not (isinstance(hs, list) and hs and all(finite(v) and float(v) > 0 for v in hs)):
+                bad.append("row_heights (số dương)")
+            if not is_point(e["origin"]):
+                bad.append("origin")
         if bad:
             rep.check(f"toa_do:{tag}", False, f"tọa độ không hợp lệ: {bad}")
         nonpos = [f for f in POSITIVE_FIELDS if f in e and (not finite(e[f]) or float(e[f]) <= 0)]
@@ -333,6 +385,9 @@ def validate(spec, profile=None, spec_path=None):
         except (KeyError, ValueError, TypeError) as exc:
             rep.check(f"rang_buoc:{tag}", False, f"không đánh giá được: {exc}")
 
+    for vid in spec.get("validation", {}).get("required_view_ids", []):
+        rep.check(f"view_bat_buoc:{vid}", vid in {v.get("id") for v in spec.get("views", [])},
+                  f"thiếu view bắt buộc {vid!r}")
     required = spec.get("validation", {}).get("required_layers", [])
     used = {layer_of(e) for e in entities}
     for name in required:

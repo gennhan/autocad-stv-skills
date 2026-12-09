@@ -9,6 +9,9 @@ Ví dụ:
   py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf ban_ve.pdf --page 3 --out outputs/ban_ve_p03.dwg
   py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf ban_ve.pdf --page 3 --out outputs/p03.dxf --meta meta.json
   py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf ban_ve.pdf --page 3 --spec-only --out outputs/p03.spec.json
+  py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf so_do.pdf --page 1 --out outputs/so_do.dxf --che-do tho [--vung-to]
+--che-do tho: mọi path PDF → nét theo mm tờ giấy (visual-trace), cho PDF không phải bản vẽ cơ khí hoặc khi pdfparse
+không tách được trang.
 """
 import argparse
 import json
@@ -110,6 +113,56 @@ def run(pdf, page, out, meta=None, k0=None, backend="dxf", version=None, spec_on
     return _finish(rep, report_path, t0)
 
 
+def run_tho(pdf, page, out, fills=False, backend="dxf", version=None, report_path=None, overlay=True, dpi=150):
+    """Chế độ thô (pdf/raw.py): không phân tích hình chiếu/kích thước; chồng hình raster trang PDF ↔ nét đã dựng."""
+    import numpy as np
+    from image import compare, trace_tu_do
+    from pdf import raw
+    t0 = time.time()
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stem = out.with_suffix("")
+    rep = Report("stv.pdf_to_dwg", "visual-trace", [str(Path(pdf).resolve())])
+    spec, n = raw.build(pdf, page, fills)
+    spec_path = stem.with_suffix(".spec.json")
+    spec_path.write_text(json.dumps(spec, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    vrep = specmod.validate(spec, spec_path=str(spec_path))
+    rep.check("spec_hop_le", vrep.status not in ("fail", "blocked"), vrep.summary().splitlines()[0])
+    rep.check("co_net", n["entity"] > 0, "trang không có path vector (PDF scan? dùng image_to_dwg.py)")
+    if n["chu"] == 0:
+        rep.check("chu", False, "không có chữ đọc được (chữ thành nét hoặc ảnh)", "canh_bao")
+    if n["bo_qua_to"]:
+        rep.check("vung_to", False, f"bỏ {n['bo_qua_to']} path chỉ tô (thêm --vung-to để giữ thành hatch SOLID)",
+                  "thong_tin")
+    rep.metrics.update({"che_do": "tho", "trang": page, "thong_ke": n, "spec": str(spec_path)})
+    if vrep.status in ("fail", "blocked") or not spec["entities"]:
+        return _finish(rep, report_path, t0)
+    drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version, preview=True)
+    for c in drep.checks:
+        if not c["ok"]:
+            rep.check("ve:" + c["name"], False, c["detail"], c["level"])
+    rep.metrics.update({"file_ra": str(out), "xem_truoc": drep.metrics.get("xem_truoc")})
+    from image import preflight
+    img, _, _ = preflight.load(pdf, page, dpi)
+    mm_px = 25.4 / dpi
+    box = (0, 0, img.shape[1], img.shape[0])
+    geo = {"entities": [e for e in spec["entities"] if e["type"] != "text"]}
+    cad = trace_tu_do.rasterize(geo, img.shape, box, mm_px, thick=max(1, int(round(0.3 / mm_px))))
+    valid = 255 - raw.text_mask(pdf, page, dpi, img.shape)          # chữ: không chấm ở cả hai phía
+    m = compare.compare(img, cad, valid, 1 / mm_px,
+                        out_dir=str(out.parent) if overlay else None, stem=out.stem)
+    rep.metrics["chong_hinh"] = m
+    if "cad_den_nguon" in m:
+        p95 = m["cad_den_nguon"]["p95_mm"]
+        rep.check("chong_hinh:lech_p95", p95 <= 0.5, f"95 % nét dựng cách nét PDF ≤ {p95} mm (ngưỡng 0,5)", "can_duyet")
+        cov = m["do_phu_nguon"]["0.5mm"]
+        rep.check("chong_hinh:do_phu", cov >= 0.9, f"{cov * 100:.1f} % mực PDF có nét dựng trong 0,5 mm (chữ không "
+                  "tính vào nét)", "canh_bao")
+    rep.assumptions.append("Chế độ thô: tọa độ là mm tờ giấy (tỷ lệ 1:1 tờ), không phải kích thước vật thể; "
+                           "không có DIMENSION, hình chiếu, khung tên ngữ nghĩa.")
+    return _finish(rep, report_path, t0)
+
+
 def _finish(rep, report_path, t0):
     rep.metrics["thoi_gian_s"] = round(time.time() - t0, 2)
     if report_path:
@@ -144,7 +197,17 @@ def main(argv=None):
     ap.add_argument("--khong-kiem-dwg", action="store_true",
                     help="Đích .dwg: bỏ bước mở lại DWG trong AutoCAD để kiểm entity và chữ số kích thước")
     ap.add_argument("--report")
+    ap.add_argument("--che-do", choices=["pdfparse", "tho"], default="pdfparse",
+                    help="pdfparse: bản vẽ cơ khí (hình chiếu, DIMENSION, khung tên); tho: mọi path theo mm tờ giấy")
+    ap.add_argument("--vung-to", action="store_true", help="tho: giữ path chỉ tô thành hatch SOLID")
     a = ap.parse_args(argv)
+    if a.che_do == "tho":
+        report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
+        rep = run_tho(a.pdf, a.page, a.out, a.vung_to, a.backend, a.version, report, not a.no_overlay)
+        _manifest(a.out, a.pdf, rep, report)
+        print(rep.summary())
+        print("Báo cáo:", report)
+        return 0 if rep.status in ("pass", "pass_with_warnings", "needs_review") else 1
     meta = json.loads(Path(a.meta).read_text(encoding="utf-8")) if a.meta else None
     k0 = None
     if a.ty_le:

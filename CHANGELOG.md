@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 1.1.0-loC – 09/12/2026 (GĐ7 lô C: ảnh/PDF tổng quát, spec v2, cờ draw_spec)
+- `image/preflight.gate` + `scripts/kiem_anh.py`: cửa kiểm đầu vào theo profile (strict-dimensioned thiếu đơn vị hoặc mốc → `blocked`; hybrid thiếu → cần duyệt), cạnh ngắn tối thiểu, tương phản (độ lệch chuẩn), độ nét, giống tờ giấy, xoay EXIF, khung. W2 gọi trước khi dựng (`--profile`, `--don-vi`, `--neo`, `--canh-ngan-min`).
+- W2 `--che-do tu-do` (`image/trace_tu_do.py`): ảnh bất kỳ không cần khung – cực tính tự nhận (nét sáng nền tối của ảnh chụp màn hình CAD), Hough bắt ngang/đứng và gộp đoạn, đường tròn, đường viền tự do → polyline; `--mm-px` hoặc unitless; chồng hình raster.
+- W1 `--che-do tho` (`pdf/raw.py`): mọi path PDF → mm tờ giấy (trang xoay, `re`/`qu` kín, Bezier, nhận lại đường tròn, nét đậm/mảnh/đứt theo bề rộng và dashes, vùng tô → hatch SOLID với `--vung-to`, chữ đọc được + TCVN3); chồng hình raster trang PDF (bỏ vùng chữ).
+- Spec v2 (repo tham khảo): `leader` → `mleader`; entity mới `table`; layer OBJECT/HIDDEN/CENTER/DIM/TEXT/BORDER… → layer TCVN, layer lạ tự khai báo, linetype không có bị bỏ; `required_layers` đổi theo; kiểm `required_view_ids`.
+- `draw_spec`: `--chi-hinh-hoc`, `--bo`, `--khong-gian paper`, `--template` (.dxf với dxf, .dwt/.dwg với com), `--font` (chữ không phải Latin), không ghi đè file có sẵn (tên mới + hậu tố thời gian) trừ `--ghi-de`.
+- 131 test offline (thêm `tests/test_lo_c.py`).
+
 ## 1.1.0-loB – 09/12/2026 (GĐ7 lô B: nghiệm thu chung)
 - `lib/preview.py` + `scripts/xem_truoc.py`: ảnh xem trước PNG/PDF khổ cố định (khổ theo khung A0–A4 trong bản vẽ, đúng tỷ lệ 1:k; không có khung thì khổ chỉ định, vừa lề 10 mm), in đen hoặc giữ màu, audit DXF; trả phép đổi model → pixel. `draw_spec` (CLI), W1, W2 tự ghi `<out>.xem_truoc.png`.
 - `image/compare.py` + `scripts/so_chong_hinh.py`: chồng hình nguồn (ảnh/PDF) ↔ CAD (DXF/DWG/PNG) đăng ký bằng ≥ 4 điểm neo (homography RANSAC từng view, `source_roi`), điểm neo theo tọa độ bản vẽ hoặc pixel, tự dò 4 góc khung khi không có neo; ảnh cạnh nhau, chồng hình, sai khác, mặt nạ thiếu/thừa; khoảng cách nét CAD → mực nguồn (trung vị, p95, px và mm giấy), tỷ lệ trong ngưỡng 0,25/0,5/1 mm, độ phủ nguồn. `image/verify` thêm p95.

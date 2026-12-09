@@ -9,6 +9,10 @@ Ví dụ:
   py -3.14 scripts/draw_spec.py --spec samples/mau_toi_thieu.json --out outputs/mau.dxf
   py -3.14 scripts/draw_spec.py --spec samples/mau_toi_thieu.json --out outputs/mau.dwg --backend com
   py -3.14 scripts/draw_spec.py --spec samples/mau_toi_thieu.json --dry-run
+  py -3.14 scripts/draw_spec.py --spec s.json --out ra.dxf --chi-hinh-hoc         # bỏ chữ, kích thước, ghi chú
+  py -3.14 scripts/draw_spec.py --spec s.json --out ra.dwg --backend com --template mau.dwt --khong-gian paper
+  py -3.14 scripts/draw_spec.py --spec s.json --out ra.dxf --font simhei.ttf      # chữ không phải Latin (CJK…)
+Đích đã có thì ghi sang tên mới có hậu tố thời gian, trừ khi --ghi-de.
 """
 import argparse
 import math
@@ -131,17 +135,26 @@ def dim_overrides(e):
 # ---------------------------------------------------------------- writer ezdxf
 
 class DxfWriter:
-    def __init__(self, units, group, extra_layers, scale=1.0):
+    def __init__(self, units, group, extra_layers, scale=1.0, template=None, space="model", font=None):
         import ezdxf
-        self.doc = ezdxf.new("R2018", setup=False)
+        if template:
+            if Path(template).suffix.lower() != ".dxf":
+                raise SystemExit("Backend dxf chỉ nhận template .dxf; template .dwt/.dwg dùng --backend com")
+            self.doc = ezdxf.readfile(template)        # thiết lập/khối/layer của template giữ nguyên, thêm TCVN còn thiếu
+        else:
+            self.doc = ezdxf.new("R2018", setup=False)
         self.values = tcvn_setup.setup_dxf(self.doc, group, extra_layers, scale)
         self.scale = float(scale)
         self.doc.header["$INSUNITS"] = specmod.UNITS.get(units, 4)
-        self.msp = self.doc.modelspace()
+        self.msp = self.doc.modelspace() if space == "model" else self.doc.paperspace()
         t = config.tcvn_cad()
         self.text_style = t["text_style"]["ten"]
         self.dim_style = t["dim_style"]["ten"]
         self.text_h = t["text_style"]["kho_chu_mac_dinh"]
+        if font:
+            st = self.doc.styles.get(self.text_style)
+            st.dxf.font = font if font.lower().endswith((".ttf", ".ttc", ".otf", ".shx")) else font + ".ttf"
+            st.discard_extended_font_data()
 
     def _attr(self, e):
         a = {"layer": specmod.layer_of(e)}
@@ -310,16 +323,22 @@ def center_mark_lines(e):
 # ---------------------------------------------------------------- writer AutoCAD COM
 
 class ComWriter:
-    def __init__(self, session, units, group, extra_layers, scale=1.0):
+    def __init__(self, session, units, group, extra_layers, scale=1.0, template=None, space="model", font=None):
         from lib import acad_link
         self.al = acad_link
         self.session = session
-        self.doc = session.new_document()
+        self.doc = session.new_document(str(Path(template).resolve()) if template else "")
         self.values, self.warnings = tcvn_setup.setup_com(self.doc, group, extra_layers, scale)
         self.scale = float(scale)
         self.dim_style = config.tcvn_cad()["dim_style"]["ten"]
         acad_link.set_var(self.doc, "INSUNITS", specmod.UNITS.get(units, 4))
-        self.ms = self.doc.ModelSpace
+        self.ms = self.doc.ModelSpace if space == "model" else self.doc.PaperSpace
+        if font:
+            st = self.doc.TextStyles.Item(config.tcvn_cad()["text_style"]["ten"])
+            if font.lower().endswith((".ttf", ".ttc", ".otf", ".shx")):
+                st.fontFile = font
+            else:
+                st.SetFont(font, False, False, 0, 34)
         t = config.tcvn_cad()
         self.text_style = t["text_style"]["ten"]
         self.text_h = t["text_style"]["kho_chu_mac_dinh"]
@@ -550,6 +569,11 @@ def render(spec, writer, rep):
                 getattr(writer, sub["type"])(sub)
             made[t] += 1
             continue
+        if t == "table":
+            for sub in expand_table(e, text="text" not in omit):
+                getattr(writer, sub["type"])(sub)
+            made[t] += 1
+            continue
         if t.endswith("_dimension"):
             note = writer.dimension(e)
             if note:
@@ -570,6 +594,34 @@ def render(spec, writer, rep):
         rep.metrics["khung"] = frames[0] if len(frames) == 1 else frames
 
 
+def expand_table(e, text=True):
+    """table (spec v2): origin = góc dưới-trái, cột trái → phải, hàng trên → dưới; cells[hàng][cột].
+    Nét kẻ trên layer của bảng (mặc định Net manh), chữ trên layer Chu, căn trái giữa ô."""
+    x0, y0 = e["origin"][:2]
+    ws = [float(v) for v in e["col_widths"]]
+    hs = [float(v) for v in e["row_heights"]]
+    W, H = sum(ws), sum(hs)
+    lay = e.get("layer", "Net manh")
+    out = []
+    xs = [x0 + sum(ws[:i]) for i in range(len(ws) + 1)]
+    ys = [y0 + H - sum(hs[:i]) for i in range(len(hs) + 1)]
+    for x in xs:
+        out.append({"type": "line", "layer": lay, "start": [x, y0], "end": [x, y0 + H]})
+    for y in ys:
+        out.append({"type": "line", "layer": lay, "start": [x0, y], "end": [x0 + W, y]})
+    if text and e.get("draw_cell_text", True):
+        h = float(e.get("text_height", 3.5))
+        pad = float(e.get("text_padding", 2.0))
+        for r, row in enumerate(e.get("cells", [])[:len(hs)]):
+            yc = ys[r] - hs[r] / 2
+            for c, val in enumerate(row[:len(ws)]):
+                if val in (None, ""):
+                    continue
+                out.append({"type": "text", "layer": e.get("text_layer", "Chu"), "text": str(val),
+                            "point": [xs[c] + pad, yc], "height": h, "align": "trai_giua"})
+    return out
+
+
 def expand_parts_list(e, meta, scale):
     """parts_list → line/text. vi_tri 'tren_khung_ten' (mặc định): sát trên khung tên của khung đầu tiên."""
     from lib import bang_ke, khung
@@ -584,10 +636,24 @@ def expand_parts_list(e, meta, scale):
 
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None,
-        session=None, preview=False):
+        session=None, preview=False, geometry_only=False, omit=(), space="model", template=None, font=None):
     """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD).
-    preview: ghi thêm ảnh xem trước <out>.xem_truoc.png (khổ theo khung)."""
+    preview: ghi thêm ảnh xem trước <out>.xem_truoc.png (khổ theo khung).
+    geometry_only / omit: bỏ chữ-kích thước-ghi chú / bỏ các loại entity chỉ định (ghi vào báo cáo).
+    space: 'model' | 'paper'. template: .dxf (backend dxf) hoặc .dwt/.dwg (backend com). font: thay font kiểu TCVN."""
     spec = specmod.load(spec_path)
+    dropped = Counter()
+    if geometry_only or omit:
+        kill = set(omit) | (specmod.ANNOTATION_TYPES if geometry_only else set())
+        keep = []
+        for e in spec["entities"]:
+            if e.get("type") in kill:
+                dropped[e["type"]] += 1
+                continue
+            if geometry_only and e.get("type") == "table":
+                e["draw_cell_text"] = False
+            keep.append(e)
+        spec["entities"] = keep
     rep = specmod.validate(spec, spec_path=spec_path)
     rep.tool = "stv.draw_spec"
     meta = spec["metadata"]
@@ -609,8 +675,15 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     rep.assumptions.extend(kn)
     scale = float(meta.get("drawing_scale", 1.0))
     rep.metrics["drawing_scale"] = scale
+    if geometry_only or omit:
+        rep.check("bo_entity", False, f"chỉ hình học: {geometry_only}; bỏ theo yêu cầu: {dict(dropped)}", "thong_tin")
+        rep.metrics["bo_theo_yeu_cau"] = dict(dropped)
+    if space != "model":
+        rep.check("khong_gian", True, "vẽ vào paper space (layout đầu tiên)", "thong_tin")
+    if font:
+        rep.warn("font_rieng", f"kiểu chữ TCVN dùng font '{font}' thay Arial nghiêng (theo yêu cầu, ví dụ chữ CJK)")
     if backend == "dxf":
-        w = DxfWriter(units, grp, extra, scale)
+        w = DxfWriter(units, grp, extra, scale, template, space, font)
         render(spec, w, rep)
         if out.suffix.lower() == ".dwg":
             dxf = w.save(out.with_suffix(".dxf"))
@@ -623,7 +696,7 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
             _preview(w.doc, out, rep)
     elif backend == "com":
         with _session(session, version, attach) as s:
-            w = ComWriter(s, units, grp, extra, scale)
+            w = ComWriter(s, units, grp, extra, scale, template, space, font)
             for msg in w.warnings:
                 rep.warn("thiet_lap_tcvn", msg)
             render(spec, w, rep)
@@ -670,9 +743,22 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="Chỉ kiểm spec và in thiết lập, không vẽ")
     ap.add_argument("--report")
     ap.add_argument("--khong-xem-truoc", action="store_true", help="Không ghi ảnh <out>.xem_truoc.png")
+    ap.add_argument("--chi-hinh-hoc", action="store_true", help="Chỉ hình học: bỏ chữ, kích thước, ghi chú, ký hiệu")
+    ap.add_argument("--bo", default="", help="Bỏ các loại entity, cách nhau dấu phẩy (vd hatch,center_mark)")
+    ap.add_argument("--khong-gian", choices=["model", "paper"], default="model")
+    ap.add_argument("--template", help=".dxf (backend dxf) hoặc .dwt/.dwg (backend com)")
+    ap.add_argument("--font", help="Font thay Arial nghiêng cho kiểu chữ TCVN (file .ttf hoặc tên typeface)")
+    ap.add_argument("--ghi-de", action="store_true", help="Cho ghi đè file đích đã có")
     a = ap.parse_args(argv)
+    if a.out and not a.dry_run and Path(a.out).exists() and not a.ghi_de:
+        import time
+        o = Path(a.out)
+        a.out = str(o.with_name(f"{o.stem}_{time.strftime('%Y%m%d_%H%M%S')}{o.suffix}"))
+        print(f"Đích đã có – ghi sang {a.out} (dùng --ghi-de để ghi đè)")
     rep = run(a.spec, a.out, a.backend, a.nhom_net, a.dry_run, a.attach, a.version, a.report,
-              preview=not a.khong_xem_truoc)
+              preview=not a.khong_xem_truoc, geometry_only=a.chi_hinh_hoc,
+              omit=[t.strip() for t in a.bo.split(",") if t.strip()], space=a.khong_gian, template=a.template,
+              font=a.font)
     if a.out and not a.dry_run and rep.status not in ("fail", "blocked"):
         from lib.report import manifest
         o = Path(a.out)

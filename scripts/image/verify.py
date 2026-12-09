@@ -49,7 +49,8 @@ def compare(spec, prep, ink_no_text, tol_mm=0.5, overlay_png=None, exclude=None)
     cov = float((d_to_drawn[ink_px] <= tol).mean()) if ink_px.any() else 0.0
     acc = float((d_to_ink[dr_px] <= tol).mean()) if dr_px.any() else 0.0
     m = {"dung_sai_mm": tol_mm, "do_phu_muc_boi_net_ve": round(cov, 4), "do_dung_net_ve_tren_muc": round(acc, 4),
-         "khoang_cach_trung_vi_mm": round(float(np.median(d_to_ink[dr_px])) / s, 3) if dr_px.any() else None}
+         "khoang_cach_trung_vi_mm": round(float(np.median(d_to_ink[dr_px])) / s, 3) if dr_px.any() else None,
+         "khoang_cach_p95_mm": round(float(np.percentile(d_to_ink[dr_px], 95)) / s, 3) if dr_px.any() else None}
     if overlay_png:
         base = cv2.cvtColor(prep["anh"], cv2.COLOR_GRAY2BGR)
         base = (255 - (255 - base) * 0.35).astype(np.uint8)

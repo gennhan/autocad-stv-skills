@@ -7,6 +7,9 @@ chu.json ({"T001": "Ø20", "T002": {"text": "1:2", "evidence": "known"}}) và ch
 
   py -3.14 -X utf8 scripts/image_to_dwg.py --anh scan.png --out outputs/scan.dxf [--kho A3] [--ty-le 1:2]
         [--chu chu.json] [--khung mau] [--trang 3 (PDF)] [--px-mm 10]
+  py -3.14 -X utf8 scripts/image_to_dwg.py --anh chup_man_hinh.png --out ra.dxf --che-do tu-do [--mm-px 0.1]
+        [--cuc-tinh auto|sang|toi] [--duong-tron]      # ảnh bất kỳ, không cần khung (đồ nét, unitless)
+Cửa kiểm đầu vào: --profile (strict-dimensioned cần --don-vi và --neo, thiếu thì blocked), --canh-ngan-min.
 Kích thước suy từ ảnh luôn là 'scaled' (theo khổ giấy chuẩn). Không khẳng định độ chính xác vật lý từ pixel."""
 import argparse
 import json
@@ -16,21 +19,29 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 
 import draw_spec  # noqa: E402
-from image import preflight, to_spec, trace, verify  # noqa: E402
+from image import compare, preflight, to_spec, trace, trace_tu_do, verify  # noqa: E402
 from lib import khung, spec as specmod  # noqa: E402
 from lib.report import Report  # noqa: E402
 
 
 def run(src, out, kho=None, ty_le=None, texts=None, khung_mau=False, page=1, px_mm=10.0, report_path=None,
-        backend="dxf", version=None):
+        backend="dxf", version=None, profile="visual-trace", units=None, anchors=None, min_edge=700):
     t0 = time.time()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     stem = out.with_suffix("")
-    rep = Report("stv.image_to_dwg", "visual-trace", [str(Path(src).resolve())])
+    rep = Report("stv.image_to_dwg", profile, [str(Path(src).resolve())])
     img, dpi, desc = preflight.load(src, page)
+    a = json.loads(Path(anchors).read_text(encoding="utf-8")) if anchors else None
+    preflight.gate(rep, img, profile, units, a, min_edge, src)
+    if rep.status == "blocked":
+        rep.next_actions.append("Khai đơn vị (--don-vi) và mốc hiệu chuẩn (--neo), hoặc chọn profile visual-trace.")
+        if report_path:
+            rep.write(report_path)
+        return rep
     q = preflight.quality(img)
     prep = preflight.rectify(img, kho, px_mm)
     prep["nguon"], prep["ten"] = desc, Path(src).stem
@@ -97,6 +108,58 @@ def run(src, out, kho=None, ty_le=None, texts=None, khung_mau=False, page=1, px_
     return rep
 
 
+def run_tu_do(src, out, page=1, mm_px=None, polarity="auto", circles=False, contours=True, report_path=None,
+               backend="dxf", version=None, profile="visual-trace", units=None, anchors=None, min_edge=700,
+               threshold=None):
+    """Chế độ tự do: đồ nét ảnh bất kỳ (không khung, không khổ giấy). Tọa độ px × mm_px hoặc unitless."""
+    t0 = time.time()
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stem = out.with_suffix("")
+    rep = Report("stv.image_to_dwg", profile, [str(Path(src).resolve())])
+    img, dpi, desc = preflight.load(src, page)
+    a = json.loads(Path(anchors).read_text(encoding="utf-8")) if anchors else None
+    preflight.gate(rep, img, profile, units or ("mm" if mm_px else "unitless"), a, min_edge, src)
+    if rep.status == "blocked":
+        if report_path:
+            rep.write(report_path)
+        return rep
+    mask, pol = trace_tu_do.ink_mask(img, polarity, threshold)
+    box = trace_tu_do.crop_box(mask)
+    tr = trace_tu_do.trace(mask, circles=circles, contours=contours)
+    spec = trace_tu_do.to_spec(tr, img.shape, box, mm_px, Path(src).stem)
+    spec_path = Path(str(stem) + ".spec.json")
+    spec_path.write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
+    vrep = specmod.validate(spec, spec_path=str(spec_path))
+    rep.check("spec_hop_le", vrep.status not in ("fail", "blocked"), vrep.summary().splitlines()[0])
+    rep.check("co_net", bool(spec["entities"]), "không đồ được nét nào (kiểm --cuc-tinh, ngưỡng)")
+    if not mm_px:
+        rep.check("ty_le", False, "không có tỷ lệ (--mm-px): bản vẽ unitless, 1 đơn vị = 1 px – không dùng để đo",
+                  "canh_bao")
+    if spec["entities"]:
+        drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version, preview=True)
+        for c in drep.checks:
+            if not c["ok"]:
+                rep.check("ve:" + c["name"], False, c["detail"], c["level"])
+        rep.metrics["xem_truoc"] = drep.metrics.get("xem_truoc")
+    cad = trace_tu_do.rasterize(spec, img.shape, box, mm_px)
+    gray = img if pol == "toi" else 255 - img           # so trên nền sáng
+    valid = np.zeros(img.shape[:2], np.uint8)
+    valid[box[1]:box[3], box[0]:box[2]] = 255
+    m = compare.compare(gray, cad, valid, None, out_dir=str(out.parent), stem=out.stem)
+    cov = m.get("do_phu_nguon", {}).get("5px", 0.0)
+    rep.check("chong_hinh:do_phu", cov >= 0.9, f"{cov * 100:.1f} % mực ảnh có nét vẽ trong 5 px (ngưỡng 90 %)",
+              "canh_bao" if cov >= 0.75 else "can_duyet")
+    rep.assumptions.append("Đồ nét tự do: hình học là ước lượng từ pixel (evidence 'scaled' khi có --mm-px, "
+                           "'inferred' khi unitless); chữ, kích thước không được dựng.")
+    rep.metrics.update({"che_do": "tu-do", "nguon": desc, "cuc_tinh": pol, "vung_cat_px": [int(v) for v in box],
+                        "vector_hoa": tr["stats"], "chong_hinh": m, "spec": str(spec_path),
+                        "file_ra": str(out) if spec["entities"] else None, "thoi_gian_s": round(time.time() - t0, 1)})
+    if report_path:
+        rep.write(report_path)
+    return rep
+
+
 def _text_mask(prep, traced):
     import numpy as np
     m = np.zeros_like(prep["muc"])
@@ -120,10 +183,33 @@ def main(argv=None):
     ap.add_argument("--backend", choices=["dxf", "com"], default="dxf")
     ap.add_argument("--version")
     ap.add_argument("--report")
+    ap.add_argument("--che-do", choices=["ban-ve", "tu-do"], default="ban-ve",
+                    help="ban-ve: tờ bản vẽ có khung (nắn, khổ giấy, vùng chữ); tu-do: ảnh bất kỳ, chỉ đồ nét")
+    ap.add_argument("--mm-px", type=float, help="tu-do: mm trên 1 px (không khai = unitless)")
+    ap.add_argument("--cuc-tinh", choices=["auto", "toi", "sang"], default="auto",
+                    help="tu-do: toi = nét tối nền sáng; sang = nét sáng nền tối (ảnh chụp màn hình CAD)")
+    ap.add_argument("--nguong", type=int, help="tu-do: ngưỡng mức xám cố định (mặc định Otsu)")
+    ap.add_argument("--duong-tron", action="store_true", help="tu-do: dò đường tròn")
+    ap.add_argument("--khong-contour", action="store_true", help="tu-do: không đồ đường viền tự do")
+    ap.add_argument("--profile", default="visual-trace",
+                    choices=["visual-trace", "general", "hybrid", "strict-dimensioned", "geometry-only"])
+    ap.add_argument("--don-vi", help="Đơn vị vật lý khai báo (cửa kiểm strict-dimensioned)")
+    ap.add_argument("--neo", help="JSON mốc hiệu chuẩn (cửa kiểm strict-dimensioned/hybrid)")
+    ap.add_argument("--canh-ngan-min", type=int, default=700)
     a = ap.parse_args(argv)
     report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
+    if a.che_do == "tu-do":
+        rep = run_tu_do(a.anh, a.out, a.trang, a.mm_px, a.cuc_tinh, a.duong_tron, not a.khong_contour, report,
+                        a.backend, a.version, a.profile, a.don_vi, a.neo, a.canh_ngan_min, a.nguong)
+        print(rep.summary())
+        print(json.dumps({k: rep.metrics.get(k) for k in ("cuc_tinh", "vung_cat_px", "vector_hoa")}, ensure_ascii=False))
+        print("Báo cáo:", report)
+        return 0 if rep.status not in ("fail", "blocked") else 1
     rep = run(a.anh, a.out, a.kho, a.ty_le, to_spec.read_texts(a.chu), a.khung == "mau", a.trang, a.px_mm, report,
-              a.backend, a.version)
+              a.backend, a.version, a.profile, a.don_vi, a.neo, a.canh_ngan_min)
+    if rep.status == "blocked":
+        print(rep.summary())
+        return 1
     from lib.report import manifest
     stem = str(Path(a.out).with_suffix(""))
     manifest(stem + ".manifest.json", [report], {

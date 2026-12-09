@@ -174,3 +174,56 @@ def rectify(img, kho=None, px_per_mm=10.0):
     return {"anh": rect, "muc": binarize(rect), "s": s, "kho": kho, "giay": (W, H), "H_px2mm": H_mm.tolist(),
             "goc_khung_px": corners.tolist(), "khung_trong": inner, "can_cu": basis, "canh_bao": warn,
             "do_phan_giai_goc_px_mm": round(src_px_per_mm, 2)}
+
+
+# ---------------------------------------------------------------- cửa kiểm theo profile
+
+def exif_orientation(path):
+    """Mã EXIF Orientation của ảnh gốc (1 = đúng chiều), None nếu không có/PDF."""
+    if Path(path).suffix.lower() == ".pdf":
+        return None
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            return im.getexif().get(274)
+    except Exception:
+        return None
+
+
+def gate(rep, img, profile="general", units=None, anchors=None, min_short_edge=700, path=None):
+    """Kiểm đầu vào trước khi dựng (kế thừa preflight_image_redraw của repo tham khảo). Ghi vào Report rep.
+    strict-dimensioned: thiếu đơn vị vật lý hoặc mốc hiệu chuẩn → blocked; hybrid thiếu → cần duyệt.
+    Ngưỡng chất lượng là kinh nghiệm: chỉ cảnh báo."""
+    q = quality(img)
+    h, w = img.shape[:2]
+    rep.check("anh_doc_duoc", True, "", "thong_tin")
+    rep.check("canh_ngan", min(w, h) >= min_short_edge, f"cạnh ngắn {min(w, h)} px < {min_short_edge} px: chi tiết nhỏ "
+              "và chữ có thể không tin cậy", "canh_bao")
+    std = float(img.std())          # bản vẽ nét: phần lớn là giấy trắng nên dùng độ lệch chuẩn, không dùng p95 − p5
+    q["do_lech_chuan_xam"] = round(std, 1)
+    rep.check("tuong_phan", std >= 18, f"tương phản thấp (độ lệch chuẩn mức xám {std:.1f})", "canh_bao")
+    rep.check("do_net", q["do_net_laplacian"] >= 45, f"ảnh có thể mờ (phương sai Laplacian {q['do_net_laplacian']})",
+              "canh_bao")
+    paper = float((img > 200).mean())
+    rep.check("giong_giay", paper >= 0.15 or q["ty_le_muc"] <= 0.5, f"ảnh không giống tờ giấy (nền sáng {paper:.0%}):"
+              " kiểm ngưỡng tách nét (có thể là ảnh chụp màn hình nền tối – dùng --cuc-tinh sang)", "canh_bao")
+    ori = exif_orientation(path) if path else None
+    if ori not in (None, 1):
+        rep.check("exif", False, f"đã xoay ảnh theo EXIF Orientation = {ori}", "thong_tin")
+    n_anchor = 0
+    if anchors:
+        recs = anchors.get("anchors", anchors.get("calibration", anchors.get("views", [])))
+        n_anchor = len(recs) if isinstance(recs, list) else 0
+        if not n_anchor and anchors.get("source_points"):
+            n_anchor = 1
+    physical = units not in (None, "", "unknown", "unitless")
+    if profile == "strict-dimensioned":
+        rep.check("don_vi_vat_ly", physical, "profile strict-dimensioned cần đơn vị vật lý (--don-vi)", "chan")
+        rep.check("moc_hieu_chuan", n_anchor > 0, "profile strict-dimensioned cần ít nhất một mốc hiệu chuẩn (--neo)",
+                  "chan")
+    elif profile == "hybrid":
+        rep.check("don_vi_moc", physical and n_anchor > 0, "hybrid thiếu đơn vị hoặc mốc hiệu chuẩn: vùng có kích "
+                  "thước cần duyệt", "can_duyet")
+    rep.metrics["preflight"] = q | {"exif_orientation": ori, "so_moc": n_anchor, "don_vi_khai": units or "unknown",
+                                    "profile": profile}
+    return q

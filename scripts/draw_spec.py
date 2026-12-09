@@ -154,7 +154,7 @@ class ComWriter:
         self.session = session
         self.doc = session.new_document()
         self.values, self.warnings = tcvn_setup.setup_com(self.doc, group, extra_layers)
-        acad_link.com_retry(lambda: self.doc.SetVariable("INSUNITS", specmod.UNITS.get(units, 4)))
+        acad_link.set_var(self.doc, "INSUNITS", specmod.UNITS.get(units, 4))
         self.ms = self.doc.ModelSpace
         t = config.tcvn_cad()
         self.text_style = t["text_style"]["ten"]

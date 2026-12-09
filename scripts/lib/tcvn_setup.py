@@ -102,7 +102,7 @@ def setup_dxf(doc, group, extra_layers=()):
 
 def setup_com(doc, group, extra_layers=()):
     """Áp thiết lập vào tài liệu AutoCAD qua COM. Trả trị số đã dùng và danh sách cảnh báo."""
-    from .acad_link import com_retry, point
+    from .acad_link import com_retry, point, set_var
     t = config.tcvn_cad()
     v = style_values(group)
     warnings = []
@@ -140,11 +140,11 @@ def setup_com(doc, group, extra_layers=()):
                "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMTXSTY": ts["ten"], "DIMLUNIT": 2,
                "DIMSCALE": 1.0, "DIMBLK": ds["mui_ten_block"]}
     for k, val in sysvars.items():
-        com_retry(lambda k=k, val=val: doc.SetVariable(k, val))
+        set_var(doc, k, val)
     dim = com_retry(lambda: doc.DimStyles.Add(ds["ten"]))
     com_retry(lambda: dim.CopyFrom(doc))
     doc.ActiveDimStyle = dim
     doc.ActiveTextStyle = st
     for k, val in {"INSUNITS": 4, "MEASUREMENT": 1, "LTSCALE": v["ltscale"], "PSLTSCALE": 1, "LWDISPLAY": 1}.items():
-        com_retry(lambda k=k, val=val: doc.SetVariable(k, val))
+        set_var(doc, k, val)
     return v, warnings

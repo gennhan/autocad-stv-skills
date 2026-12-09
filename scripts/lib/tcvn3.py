@@ -22,6 +22,7 @@ _MAP = {
     0xF5: "ừ", 0xF6: "ử", 0xF7: "ữ", 0xF8: "ứ", 0xF9: "ự",
     0xFA: "ỳ", 0xFB: "ỷ", 0xFC: "ỹ", 0xFD: "ý", 0xFE: "ỵ",
     0x2212: "ư",  # font Type3 TTxxx đặt glyph 0xAD tên "minus"
+    0x03BC: "à",  # AutoCAD PDFIMPORT đọc byte 0xB5 thành 'μ' (Greek mu) – benchmark 09/12/2026
 }
 _UNICODE_FONTS = re.compile(r"^(Arial|Times|Calibri|Tahoma|Verdana|Segoe|Courier|Symbol|ISOCP|GDT|txt|romans|simplex)",
                             re.I)
@@ -51,7 +52,7 @@ def is_upper_font(font):
 
 def looks_tcvn3(text):
     """Chuỗi có ký tự đặc trưng TCVN3 (dùng khi không biết font, ví dụ DWG cũ)."""
-    return any(ord(c) in _MAP and ord(c) != 0x2212 for c in text or "")
+    return any(ord(c) in _MAP and ord(c) not in (0x2212, 0x03BC) for c in text or "")
 
 
 def decode(text, font=""):

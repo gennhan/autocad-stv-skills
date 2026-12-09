@@ -25,6 +25,7 @@ SAMPLE = ROOT / "samples" / "mau_toi_thieu.json"
     ("Đ¹i", "VNTIME.SHX", "Đại"),
     ("B¶n vÏ", "", "Bản vẽ"),                       # không biết font: nhận theo ký tự đặc trưng
     ("Ban ve 120", "", "Ban ve 120"),
+    ("Sè tμi liÖu", "", "Số tài liệu"),           # chữ từ AutoCAD PDFIMPORT (0xB5 → μ)
 ])
 def test_tcvn3_decode(raw, font, want):
     assert tcvn3.decode(raw, font) == want

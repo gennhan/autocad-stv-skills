@@ -33,6 +33,18 @@ Mã: `scripts/lib/acad_link.py`. Cấu hình: `config/site.local.json` (không c
 | Biến kích thước hiện hành lệch style TCVN sau DXF→DWG | `$DIMSTYLE` trong header không kéo theo `$DIMTXT`… | `setup_dxf` ghi đủ các biến `$DIM*` vào header |
 | `Documents.Open` trả proxy thay vì document (bản gốc ghi nhận) | Đặc điểm một số bản AutoCAD | `open()` tìm lại theo `FullName`, rồi dùng `ActiveDocument` |
 | Trang Start làm `Documents` chưa đọc được | AutoCAD chưa sẵn sàng | `_wait_ready()` chờ `IsQuiescent`, tối đa 180 s |
+| `Documents.Add` báo `<unknown>.Add` hoặc trả proxy `Add` | Vừa đóng hết bản vẽ, AutoCAD về trang Start | `new_document()` chờ, lấy lại collection, rồi dùng `ActiveDocument` |
+| `SetVariable` báo "Error setting system variable" với số nguyên | Một số biến (ví dụ PDFIMPORTMODE) không nhận VT_I4 | `set_var()` gửi số nguyên kiểu VT_I2 |
+| `SendCommand` treo | Gửi lệnh nhiều bước thành nhiều lần gọi | Gửi cả chuỗi lệnh kèm các câu trả lời trong **một** lần `SendCommand`, rồi chờ `CMDACTIVE = 0` |
+| Hộp thoại chặn COM (ví dụ "Import PDF File – No Objects Imported") | Lệnh mở hộp thoại cảnh báo | Thiết lập đúng biến trước khi gọi lệnh; đặt timeout cho script. Nếu treo thì taskkill đúng PID của phiên riêng |
+
+## PDFIMPORT (đã thử trên AutoCAD 2027)
+Cú pháp dùng được: `-PDFIMPORT⏎F⏎<đường dẫn pdf>⏎<số trang>⏎0,0⏎25.4⏎0⏎`. Tỷ lệ 25,4 vì PDFIMPORT luôn nhập theo inch.
+- `PDFIMPORTFILTER` là bit **loại trừ**: 1 hình học, 2 chữ TrueType, 4 solid fill, 8 ảnh raster. Giá trị 8 nghĩa là nhập tất cả trừ ảnh.
+- `PDFIMPORTLAYERS = 1`: tạo layer theo loại đối tượng (`PDF_Geometry`, `PDF_Solid Fills`, `PDF_Text`).
+- `PDFIMPORTMODE = 30`: tránh bit 1 (gom cả trang thành 1 đối tượng).
+- Chữ TCVN3 nhập vào vẫn ở mã cũ: cần `lib/tcvn3.py` (byte 0xB5 bị đọc thành `μ`).
+- Benchmark chi tiết: `D:\Claude\AutoCAD STV Skills\_Nghien_cuu\Bao_cao_nghien_cuu.md` §3.1.
 
 ## Kiểu lưu (AcSaveAsType)
 `.dwg` → 64 (ac2018_dwg), `.dxf` → 65, `.dwt` → 66. Đã thử `.dwg` và `.dwt` trên AutoCAD 2027.

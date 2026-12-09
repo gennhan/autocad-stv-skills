@@ -71,6 +71,17 @@ def point(p):
     return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, tuple(v[:3]))
 
 
+def set_var(doc, name, value):
+    """SetVariable; biến số nguyên gửi kiểu VT_I2 (một số biến như PDFIMPORTMODE từ chối VT_I4 mặc định)."""
+    pythoncom, _, client = _com()
+    if isinstance(value, bool) or not isinstance(value, int):
+        return com_retry(lambda: doc.SetVariable(name, value))
+    try:
+        return com_retry(lambda: doc.SetVariable(name, client.VARIANT(pythoncom.VT_I2, value)))
+    except Exception:
+        return com_retry(lambda: doc.SetVariable(name, value))
+
+
 def doubles(values):
     pythoncom, _, client = _com()
     return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, tuple(float(v) for v in values))
@@ -142,7 +153,24 @@ class ComSession:
 
     def new_document(self, template=""):
         tpl = template or config.expand(config.site()["autocad"].get("template_dwt", ""))
-        doc = com_retry(lambda: self.acad.Documents.Add(tpl) if tpl else self.acad.Documents.Add())
+        # Khi vừa đóng hết bản vẽ (AutoCAD về trang Start), Documents có lúc trả đối tượng "<unknown>" không có
+        # Add, hoặc Add trả proxy phương thức "<COMObject Add>" thay vì document → chờ, lấy lại, dùng ActiveDocument.
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                docs = com_retry(lambda: self.acad.Documents)
+                res = com_retry(lambda: docs.Add(tpl) if tpl else docs.Add())
+                break
+            except AttributeError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(1.0)
+        doc = res
+        try:
+            doc.ModelSpace
+        except Exception:
+            doc = com_retry(lambda: self.acad.ActiveDocument)
+            doc.ModelSpace
         self._opened.append(doc)
         return doc
 

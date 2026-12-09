@@ -306,10 +306,50 @@ class DxfWriter:
         return khung.insert_dxf(self.msp, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
                                 kh.get("mac_dinh", True))
 
+    # ------------------------------------------------ block tùy ý (GĐ7)
+    def _ensure_block(self, name):
+        if name in self.doc.blocks:
+            return
+        b = self.blocks.get(name)
+        if b is None:
+            raise ValueError(f"block {name!r} không có trong spec.blocks")
+        blk = self.doc.blocks.new(name, base_point=tuple(b.get("base", [0, 0])[:2]))
+        old, self.msp = self.msp, blk
+        try:
+            for e in b.get("entities", []):
+                draw_entity(self, e, self.rep, self.meta, self.scale)
+            for a in b.get("attdefs", []):
+                d = blk.add_attdef(a["tag"], tuple(a.get("point", [0, 0])[:2]),
+                                   dxfattribs={"height": float(a.get("height", self.text_h)), "style": self.text_style,
+                                               "layer": a.get("layer", "Chu"), "prompt": a.get("prompt", a["tag"])})
+                d.dxf.text = str(a.get("default", ""))
+        finally:
+            self.msp = old
+
+    def insert(self, e):
+        self._ensure_block(e["name"])
+        sx, sy = _scale_xy(e)
+        ref = self.msp.add_blockref(e["name"], e["point"][:2], dxfattribs=self._attr(e) | {
+            "xscale": sx, "yscale": sy, "rotation": float(e.get("rotation", 0))})
+        if self.doc.blocks.get(e["name"]).query("ATTDEF"):
+            ref.add_auto_attribs({k: str(v) for k, v in (e.get("attribs") or {}).items()})
+
+    def solid3d(self, e):
+        self.rep.warn(f"solid3d:{e.get('id', '?')}", "backend dxf (ezdxf) không tạo được khối ACIS: bỏ qua – vẽ lại bằng "
+                      "--backend com hoặc spec_to_lisp.py")
+        return "bo_qua"
+
     def save(self, path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.doc.saveas(path)
         return Path(path)
+
+
+def _scale_xy(e):
+    s = e.get("scale", 1.0)
+    if isinstance(s, (list, tuple)):
+        return float(s[0]), float(s[1] if len(s) > 1 else s[0])
+    return float(s), float(s)
 
 
 def center_mark_lines(e):
@@ -545,11 +585,116 @@ class ComWriter:
         return khung.insert_com(self.doc, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
                                 kh.get("mac_dinh", True))
 
+    # ------------------------------------------------ block tùy ý, khối 3D (GĐ7)
+    def _ensure_block(self, name):
+        try:
+            self.doc.Blocks.Item(name)
+            return
+        except Exception:
+            pass
+        b = self.blocks.get(name)
+        if b is None:
+            raise ValueError(f"block {name!r} không có trong spec.blocks")
+        blk = self._call(lambda: self.doc.Blocks.Add(self.al.point(b.get("base", [0, 0])), name))
+        old, self.ms = self.ms, blk
+        try:
+            for e in b.get("entities", []):
+                draw_entity(self, e, self.rep, self.meta, self.scale)
+            for a in b.get("attdefs", []):
+                d = blk.AddAttribute(float(a.get("height", self.text_h)), 0, a.get("prompt", a["tag"]),
+                                     self.al.point(a.get("point", [0, 0])), a["tag"], str(a.get("default", "")))
+                d.StyleName = self.text_style
+                d.Layer = a.get("layer", "Chu")
+        finally:
+            self.ms = old
+
+    def insert(self, e):
+        self._ensure_block(e["name"])
+        sx, sy = _scale_xy(e)
+        ref = self._call(lambda: self.ms.InsertBlock(self.al.point(e["point"]), e["name"], sx, sy, 1.0,
+                                                     math.radians(float(e.get("rotation", 0)))))
+        vals = {k: str(v) for k, v in (e.get("attribs") or {}).items()}
+        if ref.HasAttributes:
+            for att in ref.GetAttributes():
+                if att.TagString in vals:
+                    att.TextString = vals[att.TagString]
+        self._props(ref, e)
+
+    def _profile(self, e):
+        """Biên dạng kín của solid3d → (đối tượng tạm, region)."""
+        bd = e["bien_dang"]
+        if "ref" in bd:
+            src = self.by_id.get(bd["ref"])
+            if src is None:
+                raise ValueError(f"solid3d {e.get('id')}: không có entity {bd['ref']!r}")
+            bd = src
+        if bd.get("type") == "circle" or ("center" in bd and "radius" in bd):
+            obj = self._call(lambda: self.ms.AddCircle(self.al.point(bd["center"]), float(bd["radius"])))
+        else:
+            pts = specmod.rect_corners(bd) if bd.get("type") == "rectangle" else bd["points"]
+            flat = [c for p in pts for c in p[:2]]
+            obj = self._call(lambda: self.ms.AddLightWeightPolyline(self.al.doubles(flat)))
+            obj.Closed = True
+        regs = self._call(lambda: self.ms.AddRegion(self.al.object_array([obj])))
+        return obj, regs[0]
+
+    def solid3d(self, e):
+        obj, reg = self._profile(e)
+        try:
+            if e["op"] == "dun":
+                sol = self._call(lambda: self.ms.AddExtrudedSolid(reg, float(e["chieu_cao"]),
+                                                                  math.radians(float(e.get("goc_vat", 0)))))
+            else:
+                (x0, y0), (x1, y1) = (p[:2] for p in e["truc"])
+                sol = self._call(lambda: self.ms.AddRevolvedSolid(reg, self.al.point((x0, y0)),
+                                                                  self.al.point((x1 - x0, y1 - y0)),
+                                                                  math.radians(float(e.get("goc", 360)))))
+        finally:
+            for o in (reg, obj):
+                try:
+                    o.Delete()
+                except Exception:
+                    pass
+        z = float(e.get("z", 0))
+        if z:
+            sol.Move(self.al.point((0, 0, 0)), self.al.point((0, 0, z)))
+        self._props(sol, e)
+        self.solids[e.get("id", f"#{len(self.solids)}")] = sol
+        bo = e.get("boolean")
+        if bo:
+            target = self.solids.get(bo["voi"])
+            if target is None:
+                raise ValueError(f"solid3d {e.get('id')}: chưa có khối {bo['voi']!r} (phải đứng trước)")
+            target.Boolean({"cong": 0, "giao": 1, "tru": 2}[bo["phep"]], sol)     # acUnion, acIntersection, acSubtraction
+            self.solids.pop(e.get("id"), None)
+
     def save(self, path):
         return self.session.save_as(self.doc, path)
 
 
 # ---------------------------------------------------------------- điều phối
+
+def draw_entity(writer, e, rep, meta, scale, omit=frozenset(), tag=None):
+    """Vẽ một entity (dùng chung cho model space và định nghĩa block). Trả True nếu đã vẽ."""
+    t = e["type"]
+    tag = tag or e.get("id") or "?"
+    if t in omit:
+        return False
+    if t == "parts_list":
+        for sub in expand_parts_list(e, meta, scale):
+            getattr(writer, sub["type"])(sub)
+        return True
+    if t == "table":
+        for sub in expand_table(e, text="text" not in omit):
+            getattr(writer, sub["type"])(sub)
+        return True
+    if t.endswith("_dimension"):
+        note = writer.dimension(e)
+        if note:
+            rep.warn(f"chu_kich_thuoc:{tag}", note)
+        return True
+    return getattr(writer, t)(e) != "bo_qua"
+
 
 def render(spec, writer, rep):
     omit = set(spec.get("validation", {}).get("forbidden_entity_types", []))
@@ -558,30 +703,30 @@ def render(spec, writer, rep):
     made, skipped = Counter(), Counter()
     meta = spec["metadata"]
     scale = float(meta.get("drawing_scale", 1.0))
+    writer.blocks, writer.rep, writer.meta = spec.get("blocks") or {}, rep, meta
+    writer.by_id = {e["id"]: e for e in spec["entities"] if e.get("id")}
+    writer.solids = {}
     for i, e in enumerate(spec["entities"]):
         t = e["type"]
-        tag = e.get("id") or f"#{i}"
-        if t in omit:
-            skipped[t] += 1
-            continue
-        if t == "parts_list":
-            for sub in expand_parts_list(e, meta, scale):
-                getattr(writer, sub["type"])(sub)
+        if draw_entity(writer, e, rep, meta, scale, omit, e.get("id") or f"#{i}"):
             made[t] += 1
-            continue
-        if t == "table":
-            for sub in expand_table(e, text="text" not in omit):
-                getattr(writer, sub["type"])(sub)
-            made[t] += 1
-            continue
-        if t.endswith("_dimension"):
-            note = writer.dimension(e)
-            if note:
-                rep.warn(f"chu_kich_thuoc:{tag}", note)
         else:
-            getattr(writer, t)(e)
-        made[t] += 1
+            skipped[t] += 1
     rep.metrics.update({"da_ve": dict(made), "bo_qua": dict(skipped), "tong_da_ve": sum(made.values())})
+    if writer.solids:
+        vols = {}
+        for k, sol in writer.solids.items():
+            try:
+                vols[k] = round(sol.Volume, 4)
+            except Exception:
+                vols[k] = None
+        rep.metrics["the_tich_khoi"] = vols
+        for e in spec["entities"]:
+            want = e.get("the_tich_mong_doi") if e["type"] == "solid3d" else None
+            if want is not None and e.get("id") in vols and vols[e["id"]] is not None:
+                dev = abs(vols[e["id"]] - float(want))
+                rep.check(f"the_tich:{e['id']}", dev <= max(1e-6 * float(want), 1e-3),
+                          f"thể tích {vols[e['id']]:.4f}, mong đợi {float(want):.4f} (lệch {dev:.4g})")
     frames = []
     for kh in specmod.khung_list(meta):
         from lib import khung
@@ -636,12 +781,13 @@ def expand_parts_list(e, meta, scale):
 
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None,
-        session=None, preview=False, geometry_only=False, omit=(), space="model", template=None, font=None):
+        session=None, preview=False, geometry_only=False, omit=(), space="model", template=None, font=None,
+        params=None):
     """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD).
     preview: ghi thêm ảnh xem trước <out>.xem_truoc.png (khổ theo khung).
     geometry_only / omit: bỏ chữ-kích thước-ghi chú / bỏ các loại entity chỉ định (ghi vào báo cáo).
     space: 'model' | 'paper'. template: .dxf (backend dxf) hoặc .dwt/.dwg (backend com). font: thay font kiểu TCVN."""
-    spec = specmod.load(spec_path)
+    spec = specmod.load(spec_path, params)
     dropped = Counter()
     if geometry_only or omit:
         kill = set(omit) | (specmod.ANNOTATION_TYPES if geometry_only else set())
@@ -749,7 +895,15 @@ def main(argv=None):
     ap.add_argument("--template", help=".dxf (backend dxf) hoặc .dwt/.dwg (backend com)")
     ap.add_argument("--font", help="Font thay Arial nghiêng cho kiểu chữ TCVN (file .ttf hoặc tên typeface)")
     ap.add_argument("--ghi-de", action="store_true", help="Cho ghi đè file đích đã có")
+    ap.add_argument("--param", action="append", default=[], metavar="TEN=GIA_TRI",
+                    help="Đổi tham số trong khối params (lặp lại được), vd --param L=200")
     a = ap.parse_args(argv)
+    params = {}
+    for kv in a.param:
+        k, _, v = kv.partition("=")
+        if not k or not v:
+            raise SystemExit(f"--param cần dạng TEN=GIA_TRI: {kv!r}")
+        params[k.strip()] = v.strip() if v.strip().startswith("=") else float(v.replace(",", "."))
     if a.out and not a.dry_run and Path(a.out).exists() and not a.ghi_de:
         import time
         o = Path(a.out)
@@ -758,7 +912,7 @@ def main(argv=None):
     rep = run(a.spec, a.out, a.backend, a.nhom_net, a.dry_run, a.attach, a.version, a.report,
               preview=not a.khong_xem_truoc, geometry_only=a.chi_hinh_hoc,
               omit=[t.strip() for t in a.bo.split(",") if t.strip()], space=a.khong_gian, template=a.template,
-              font=a.font)
+              font=a.font, params=params or None)
     if a.out and not a.dry_run and rep.status not in ("fail", "blocked"):
         from lib.report import manifest
         o = Path(a.out)

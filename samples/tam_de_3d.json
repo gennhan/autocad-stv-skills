@@ -1,0 +1,28 @@
+{
+ "schema": "stv.dwg/1.0",
+ "metadata": {
+  "title": "Tấm đế TD-01 – khối 3D (solid3d)",
+  "units": "mm",
+  "profile": "thiet-ke",
+  "nguon": "Mẫu GĐ7: đùn biên dạng tấm, trừ 5 trụ lỗ; thể tích mong đợi = L·B·s − 4·π·(d/2)²·s − π·(D/2)²·s"
+ },
+ "params": {"L": 160, "B": 100, "a": 15, "d": 11, "D": 30, "s": 8},
+ "entities": [
+  {"id": "tam", "type": "solid3d", "op": "dun", "bien_dang": {"points": [[0, 0], ["=L", 0], ["=L", "=B"], [0, "=B"]]},
+   "chieu_cao": "=s", "layer": "Net dam",
+   "the_tich_mong_doi": "=L*B*s - 4*pi*(d/2)**2*s - pi*(D/2)**2*s"},
+  {"id": "tru1", "type": "solid3d", "op": "dun", "bien_dang": {"center": ["=a", "=a"], "radius": "=d/2"}, "chieu_cao": "=s",
+   "boolean": {"phep": "tru", "voi": "tam"}},
+  {"id": "tru2", "type": "solid3d", "op": "dun", "bien_dang": {"center": ["=L-a", "=a"], "radius": "=d/2"}, "chieu_cao": "=s",
+   "boolean": {"phep": "tru", "voi": "tam"}},
+  {"id": "tru3", "type": "solid3d", "op": "dun", "bien_dang": {"center": ["=L-a", "=B-a"], "radius": "=d/2"}, "chieu_cao": "=s",
+   "boolean": {"phep": "tru", "voi": "tam"}},
+  {"id": "tru4", "type": "solid3d", "op": "dun", "bien_dang": {"center": ["=a", "=B-a"], "radius": "=d/2"}, "chieu_cao": "=s",
+   "boolean": {"phep": "tru", "voi": "tam"}},
+  {"id": "tru5", "type": "solid3d", "op": "dun", "bien_dang": {"center": ["=L/2", "=B/2"], "radius": "=D/2"}, "chieu_cao": "=s",
+   "boolean": {"phep": "tru", "voi": "tam"}},
+  {"id": "bac", "type": "solid3d", "op": "xoay", "bien_dang": {"points": [[200, 0], [215, 0], [215, 40], [200, 40]]},
+   "truc": [[200, 0], [200, 10]], "goc": 360, "layer": "Net dam",
+   "the_tich_mong_doi": "=pi*15**2*40"}
+ ]
+}

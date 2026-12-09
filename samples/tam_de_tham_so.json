@@ -1,0 +1,43 @@
+{
+ "schema": "stv.dwg/1.0",
+ "metadata": {
+  "title": "Tấm đế TD-01 – bản tham số (params, biểu thức, block)",
+  "units": "mm",
+  "profile": "thiet-ke",
+  "kho_giay": "A4",
+  "nguon": "Mẫu GĐ7: vẽ lại khi đổi kích thước bằng draw_spec --param L=200",
+  "khung": {"kho": "A4", "mau": "TK", "goc": [-38, -150]},
+  "title_block": {"ten": "TẤM ĐẾ", "ky_hieu": "TD-01", "vat_lieu": "CT3", "ty_le": "1:1"}
+ },
+ "params": {"L": 160, "B": 100, "a": 15, "d": 11, "D": 30, "s": 8},
+ "blocks": {
+  "LO_BAT": {
+   "base": [0, 0],
+   "entities": [
+    {"type": "circle", "center": [0, 0], "radius": "=d/2"},
+    {"type": "center_mark", "center": [0, 0], "radius": "=d/2"}
+   ]
+  }
+ },
+ "entities": [
+  {"id": "bao", "type": "rectangle", "p1": [0, 0], "p2": ["=L", "=B"], "evidence_level": "known"},
+  {"id": "lo1", "type": "insert", "name": "LO_BAT", "point": ["=a", "=a"], "layer": "Net dam"},
+  {"id": "lo2", "type": "insert", "name": "LO_BAT", "point": ["=L-a", "=a"], "layer": "Net dam"},
+  {"id": "lo3", "type": "insert", "name": "LO_BAT", "point": ["=L-a", "=B-a"], "layer": "Net dam"},
+  {"id": "lo4", "type": "insert", "name": "LO_BAT", "point": ["=a", "=B-a"], "layer": "Net dam"},
+  {"id": "lo-giua", "type": "circle", "center": ["=L/2", "=B/2"], "radius": "=D/2", "evidence_level": "known"},
+  {"id": "tam-giua", "type": "center_mark", "center": ["=L/2", "=B/2"], "radius": "=D/2"},
+  {"id": "kt-dai", "type": "linear_dimension", "p1": [0, "=B"], "p2": ["=L", "=B"], "dimline": ["=L/2", "=B+22"]},
+  {"id": "kt-buoc-x", "type": "linear_dimension", "p1": ["=a", "=B-a"], "p2": ["=L-a", "=B-a"], "dimline": ["=L/2", "=B+10"]},
+  {"id": "kt-cao", "type": "linear_dimension", "p1": [0, 0], "p2": [0, "=B"], "dimline": [-14, "=B/2"], "angle": 90},
+  {"id": "kt-buoc-y", "type": "linear_dimension", "p1": ["=a", "=a"], "p2": ["=a", "=B-a"], "dimline": [-7, "=B/2"], "angle": 90},
+  {"id": "kt-mep", "type": "linear_dimension", "p1": ["=L-a", "=a"], "p2": ["=L", 0], "dimline": ["=L-a/2", -10]},
+  {"id": "kt-lo", "type": "diameter_dimension", "center": ["=L-a", "=a"], "chord": ["=L-a+d/2*cos(45)", "=a-d/2*sin(45)"], "text": "4 lỗ Ø{d}"},
+  {"id": "kt-lo-giua", "type": "diameter_dimension", "center": ["=L/2", "=B/2"], "chord": ["=L/2+D/2*cos(45)", "=B/2+D/2*sin(45)"]},
+  {"id": "ghi-day", "type": "text", "text": "Chiều dày tấm {s}", "point": [0, -30]}
+ ],
+ "constraints": [
+  {"id": "lo-trong-tam", "type": "trong_bao", "entities": ["lo-giua"], "bao": "bao"},
+  {"id": "mep-lo", "type": "sum", "terms": ["=a", "=L-2*a", "=a"], "expected": "bao.width", "absolute_tolerance": 0.01}
+ ]
+}

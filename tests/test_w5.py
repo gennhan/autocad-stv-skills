@@ -106,14 +106,35 @@ def test_extract_reports_unmapped(tmp_path):
     msp.add_blockref("CUM", (20, 0))
     msp.add_point((1, 1))
     doc.layouts.get("Layout1").add_line((0, 0), (1, 1))
-    spec, stats = dwg_spec.extract(doc)
+    spec, stats = dwg_spec.extract(doc)                                    # mặc định: giữ block
     t = stats["theo_loai"]
-    assert t["arc"] == 1 and t["line"] == 2 and t["circle"] == 1          # bulge → arc + line; block phân rã
-    loai = {r["loai"] for r in stats["can_duyet"]}
-    assert loai == {"POINT", "LAYOUT"}
+    assert t == {"arc": 1, "line": 1, "insert": 1}                         # bulge → arc + line
+    assert [e["type"] for e in spec["blocks"]["CUM"]["entities"]] == ["circle", "line"]
+    assert {r["loai"] for r in stats["can_duyet"]} == {"POINT", "LAYOUT"}
+    spec, stats = dwg_spec.extract(doc, explode=True)
+    t = stats["theo_loai"]
+    assert t["arc"] == 1 and t["line"] == 2 and t["circle"] == 1
     assert any("phân rã" in k for k in stats["ghi_chu"])
     c = next(e for e in spec["entities"] if e["type"] == "circle")
     assert c["center"] == [20.0, 0.0] and "block:CUM" in c["source_refs"]
+
+
+def test_block_round_trip(tmp_path):
+    doc = ezdxf.new("R2018")
+    blk = doc.blocks.new("BU_LONG", base_point=(1, 1))
+    blk.add_circle((1, 1), 3)
+    blk.add_attdef("SO", (5, 1), dxfattribs={"height": 2.5}).dxf.text = "?"
+    msp = doc.modelspace()
+    for i in range(3):
+        msp.add_blockref("BU_LONG", (20 * i, 0), dxfattribs={"rotation": 30 * i}).add_auto_attribs({"SO": str(i + 1)})
+    src = tmp_path / "bl.dxf"
+    doc.saveas(src)
+    rep = to_spec_cli.run(str(src), str(tmp_path / "bl.json"), rebuild=str(tmp_path / "bl2.dxf"))
+    assert rep.status == "pass", rep.summary()
+    d2 = ezdxf.readfile(tmp_path / "bl2.dxf")
+    refs = list(d2.modelspace().query("INSERT"))
+    assert len(refs) == 3 and sorted(r.get_attrib_text("SO") for r in refs) == ["1", "2", "3"]
+    assert tuple(d2.blocks.get("BU_LONG").block.dxf.base_point)[:2] == (1, 1)
 
 
 def test_gdt_parse_inverse():

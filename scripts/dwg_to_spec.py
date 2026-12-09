@@ -14,7 +14,7 @@ from lib import dwg_compare, dwg_doc, dwg_profile, dwg_spec, spec as specmod  # 
 from lib.report import Report  # noqa: E402
 
 
-def run(src, out, report=None, rebuild=None, version=None):
+def run(src, out, report=None, rebuild=None, version=None, explode=False):
     session = None
     ctx = None
     if Path(src).suffix.lower() == ".dwg" or (rebuild and Path(rebuild).suffix.lower() == ".dwg"):
@@ -23,7 +23,7 @@ def run(src, out, report=None, rebuild=None, version=None):
         session = ctx.connect()
     try:
         doc, info = dwg_doc.load(src, session, version)
-        spec, stats = dwg_spec.extract(doc, src)
+        spec, stats = dwg_spec.extract(doc, src, explode)
         out = Path(out)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -62,8 +62,9 @@ def main(argv=None):
     ap.add_argument("--dung-lai", help="Vẽ spec ra file này (.dxf/.dwg) rồi đối chứng với nguồn")
     ap.add_argument("--report")
     ap.add_argument("--version")
+    ap.add_argument("--phan-ra-block", action="store_true", help="Phân rã block thành entity rời (mặc định giữ block)")
     a = ap.parse_args(argv)
-    rep = run(a.dwg, a.out, a.report, a.dung_lai, a.version)
+    rep = run(a.dwg, a.out, a.report, a.dung_lai, a.version, a.phan_ra_block)
     from lib.report import manifest
     o = Path(a.out)
     manifest(o.with_name(o.stem.replace(".spec", "") + ".manifest.json"), [rep],

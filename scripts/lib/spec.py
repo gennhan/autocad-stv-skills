@@ -46,7 +46,11 @@ ENTITY_FIELDS = {
     "gdt": ("point", "frames"),
     "parts_list": ("rows",),
     "table": ("origin", "col_widths", "row_heights"),
+    "insert": ("name", "point"),
+    "solid3d": ("op", "bien_dang"),
 }
+SOLID_OPS = ("dun", "xoay")
+BOOL_OPS = ("cong", "tru", "giao")
 # spec image-redraw v2 (repo tham khảo): layer tiếng Anh → layer TCVN; layer khác giữ tên, tự khai báo
 V2_LAYERS = {"OBJECT": "Net dam", "HIDDEN": "Net khuat", "CENTER": "Duong tam", "DIM": "Kich thuoc", "TEXT": "Chu",
              "BORDER": "Khung ten", "TABLE": "Net manh", "CONSTRUCTION": "Phu tro", "ASSUMPTION": "Gia dinh"}
@@ -54,13 +58,14 @@ POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord
 POSITIVE_FIELDS = ("radius", "height", "width", "size", "width_factor")
 
 
-def load(path):
+def load(path, overrides=None):
+    """overrides: {tham số: giá trị} thay cho khối params (draw_spec --param L=200)."""
     with open(path, "r", encoding="utf-8") as f:
         spec = json.load(f)
-    return normalize(spec)
+    return normalize(spec, overrides)
 
 
-def normalize(spec):
+def normalize(spec, overrides=None, resolve=True):
     """Gán mặc định. Nhận cả spec image-redraw v2 (schema_version 2.0, repo tham khảo): gắn schema, đổi entity
     `leader` → `mleader`, layer OBJECT/DIM/CENTER/TEXT… → layer TCVN, khai báo layer lạ, bỏ linetype không có."""
     if "schema" not in spec and str(spec.get("schema_version", "")).startswith("2"):
@@ -78,7 +83,27 @@ def normalize(spec):
             e.setdefault("dau", "mui_ten")
             if "text_height" in e:
                 e.setdefault("height", e.pop("text_height"))
+    if resolve:
+        _resolve(spec, overrides)
     return spec
+
+
+def _resolve(spec, overrides=None):
+    """Thay biểu thức "=…" bằng số theo khối params (lib/bieu_thuc.py). Lỗi ghi vào spec['_loi_bieu_thuc']."""
+    from . import bieu_thuc as bt
+    if spec.get("_params_resolved") is not None and not overrides:
+        return
+    errors = []
+    try:
+        params = bt.resolve_params(spec.get("params"), overrides)
+    except (bt.BieuThucLoi, TypeError, ValueError) as exc:
+        params = {}
+        errors.append(f"params: {exc}")
+    for key in ("entities", "constraints", "blocks", "metadata"):
+        if key in spec:
+            spec[key], errors = bt.substitute(spec[key], params, key, errors)
+    spec["_params_resolved"] = params
+    spec["_loi_bieu_thuc"] = errors
 
 
 def _from_v2(spec):
@@ -236,7 +261,102 @@ def eval_constraint(c, by_id):
         rs = [float(by_id[i]["radius"]) for i in c["entities"]]
         dev = max(rs) - min(rs)
         return dev <= tol, dev, f"chênh bán kính {dev:.4g}"
+    if t == "trong_bao":
+        box = c["bao"]
+        if isinstance(box, str):
+            box = entity_bbox(by_id[box])
+        ids = [i for i in by_id if i != c["bao"]] if c.get("entities", "*") == "*" else c["entities"]
+        out = []
+        for i in ids:
+            b = entity_bbox(by_id[i])
+            if b and (b[0] < box[0] - tol or b[1] < box[1] - tol or b[2] > box[2] + tol or b[3] > box[3] + tol):
+                out.append(i)
+        return not out, float(len(out)), f"ra ngoài bao {list(box)}: {out}" if out else "trong bao"
+    if t == "khong_chong":
+        ids = c["entities"]
+        polys = {i: entity_polygon(by_id[i]) for i in ids}
+        bad = [i for i, pg in polys.items() if pg is None]
+        if bad:
+            raise ValueError(f"không phải hình kín: {bad}")
+        hit = [(a, b) for k, a in enumerate(ids) for b in ids[k + 1:] if _overlap(polys[a], polys[b], tol)]
+        return not hit, float(len(hit)), f"chồng nhau: {hit}" if hit else "không chồng"
     raise ValueError(f"loại ràng buộc chưa hỗ trợ: {t}")
+
+
+def _arc_pts(cx, cy, r, a0, a1, n=72):
+    if a1 <= a0:
+        a1 += 360
+    k = max(int(n * (a1 - a0) / 360), 2)
+    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / k)),
+             cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / k))) for i in range(k + 1)]
+
+
+def entity_points(e):
+    """Điểm đặc trưng (để tính bao) của entity hình học; None nếu không áp dụng."""
+    t = e.get("type")
+    if t == "line":
+        return [tuple(e["start"][:2]), tuple(e["end"][:2])]
+    if t in ("polyline", "spline"):
+        return [tuple(p[:2]) for p in e["points"]]
+    if t == "rectangle":
+        return [tuple(p) for p in rect_corners(e)]
+    if t == "circle":
+        return _arc_pts(e["center"][0], e["center"][1], float(e["radius"]), 0, 360)
+    if t == "arc":
+        return _arc_pts(e["center"][0], e["center"][1], float(e["radius"]), float(e["start_angle"]),
+                        float(e["end_angle"]))
+    if t == "hatch":
+        return [tuple(p[:2]) for loop in e["boundary"] for p in loop]
+    if "point" in e:
+        return [tuple(e["point"][:2])]
+    return None
+
+
+def entity_bbox(e):
+    pts = entity_points(e)
+    if not pts:
+        return None
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
+def entity_polygon(e):
+    t = e.get("type")
+    if t == "circle":
+        return _arc_pts(e["center"][0], e["center"][1], float(e["radius"]), 0, 360)[:-1]
+    if t == "rectangle":
+        return [tuple(p) for p in rect_corners(e)]
+    if t == "polyline" and e.get("closed"):
+        return [tuple(p[:2]) for p in e["points"]]
+    return None
+
+
+def _inside(pt, poly):
+    x, y = pt
+    c = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def _cross(o, a, b):
+    return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+
+def _overlap(p, q, tol):
+    """Hai đa giác chồng nhau thật sự (cạnh cắt nhau hoặc một đỉnh nằm hẳn trong hình kia); chạm biên không tính."""
+    for a1, a2 in zip(p, p[1:] + p[:1]):
+        for b1, b2 in zip(q, q[1:] + q[:1]):
+            d1, d2 = _cross(b1, b2, a1), _cross(b1, b2, a2)
+            d3, d4 = _cross(a1, a2, b1), _cross(a1, a2, b2)
+            eps = tol * max(math.dist(a1, a2), math.dist(b1, b2), 1e-9)
+            if ((d1 > eps and d2 < -eps) or (d1 < -eps and d2 > eps)) and \
+                    ((d3 > eps and d4 < -eps) or (d3 < -eps and d4 > eps)):
+                return True
+    cq = (sum(x for x, _ in q) / len(q), sum(y for _, y in q) / len(q))
+    cp = (sum(x for x, _ in p) / len(p), sum(y for _, y in p) / len(p))
+    return _inside(cq, p) or _inside(cp, q)
 
 
 def validate(spec, profile=None, spec_path=None):
@@ -265,6 +385,21 @@ def validate(spec, profile=None, spec_path=None):
            for e in spec.get("entities", [])):
         rep.check("bang_ke:khung", bool(khung_list(meta)), "parts_list đặt trên khung tên cần metadata.khung")
 
+    for msg in spec.get("_loi_bieu_thuc", []):
+        rep.check("bieu_thuc", False, msg)
+    blocks = spec.get("blocks") or spec.get("_blocks_ref") or {}
+    for bname, b in (spec.get("blocks") or {}).items():
+        sub = validate({"schema": SCHEMA, "metadata": {"units": meta.get("units", "mm"), "profile": "general"},
+                        "entities": b.get("entities", []), "layers": spec.get("layers", []), "_blocks_ref": blocks,
+                        "_params_resolved": {}}, "general")
+        for c in sub.checks:
+            if not c["ok"] and c["name"] not in ("co_entity",):
+                rep.check(f"block:{bname}:{c['name']}", False, c["detail"], c["level"])
+        for a in b.get("attdefs", []):
+            rep.check(f"block:{bname}:attdef", bool(a.get("tag")) and is_point(a.get("point", [0, 0])),
+                      f"attdef cần tag và point: {a}")
+    if spec.get("_params_resolved"):
+        rep.metrics["params"] = spec["_params_resolved"]
     entities = spec.get("entities", [])
     rep.check("co_entity", bool(entities), "spec không có entity nào")
     ids = [e.get("id") for e in entities if e.get("id")]
@@ -314,6 +449,22 @@ def validate(spec, profile=None, spec_path=None):
                 bad.append(f"frames: {exc}")
         if t == "parts_list" and not (isinstance(e["rows"], list) and all(isinstance(r, dict) for r in e["rows"])):
             bad.append("rows (danh sách dict)")
+        if t == "insert" and e["name"] not in blocks:
+            rep.check(f"block:{tag}", False, f"block {e['name']!r} không có trong spec.blocks", "canh_bao")
+        if t == "solid3d":
+            if e["op"] not in SOLID_OPS:
+                bad.append(f"op ∈ {SOLID_OPS}")
+            bd = e["bien_dang"]
+            if not (isinstance(bd, dict) and ("ref" in bd or "points" in bd or ("center" in bd and "radius" in bd))):
+                bad.append("bien_dang = {ref} | {points} | {center, radius}")
+            if e["op"] == "dun" and not (finite(e.get("chieu_cao")) and float(e.get("chieu_cao")) != 0):
+                bad.append("chieu_cao ≠ 0")
+            if e["op"] == "xoay" and not (isinstance(e.get("truc"), list) and len(e["truc"]) == 2
+                                          and all(is_point(p) for p in e["truc"])):
+                bad.append("truc = [[x, y], [x, y]]")
+            bo = e.get("boolean")
+            if bo and not (bo.get("phep") in BOOL_OPS and bo.get("voi")):
+                bad.append(f"boolean = {{phep ∈ {BOOL_OPS}, voi: id}}")
         if t == "table":
             ws, hs = e["col_widths"], e["row_heights"]
             if not (isinstance(ws, list) and ws and all(finite(v) and float(v) > 0 for v in ws)):

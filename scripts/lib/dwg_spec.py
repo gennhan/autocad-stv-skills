@@ -27,8 +27,10 @@ def _pt(p):
 
 
 class Extractor:
-    def __init__(self, doc):
+    def __init__(self, doc, explode=False, blocks=None):
         self.doc = doc
+        self.explode = explode               # True: phân rã block (bản 1.1.0-loA); False: giữ blocks + insert
+        self.blocks = {} if blocks is None else blocks
         self.entities = []
         self.review = []
         self.notes = Counter()
@@ -339,6 +341,18 @@ class Extractor:
         if depth >= MAX_DEPTH:
             self.skip(e, f"block lồng quá {MAX_DEPTH} cấp", block)
             return
+        if not self.explode and not name.startswith("*") and self._define_block(name, depth):
+            d = self._base(e, "insert", block) | {"name": name, "point": _pt(e.dxf.insert)}
+            sx, sy = _r(e.dxf.get("xscale", 1), 9), _r(e.dxf.get("yscale", 1), 9)
+            if sx != 1 or sy != 1:
+                d["scale"] = sx if sx == sy else [sx, sy]
+            if e.dxf.get("rotation", 0):
+                d["rotation"] = _r(e.dxf.rotation, 6)
+            att = {a.dxf.tag: a.dxf.text for a in e.attribs}
+            if att:
+                d["attribs"] = att
+            self.add(d)
+            return
         self.notes[f"block '{name}' phân rã (mất cấu trúc block)"] += 1
         try:
             subs = list(e.virtual_entities())
@@ -349,6 +363,33 @@ class Extractor:
             self.entity(v, name, depth + 1)
         for a in e.attribs:
             self.entity(a, name, depth + 1)
+
+    def _define_block(self, name, depth):
+        """Định nghĩa block (đệ quy) vào spec.blocks. False nếu là xref hoặc không đọc được."""
+        if name in self.blocks:
+            return True
+        if name not in self.doc.blocks:
+            return False
+        blk = self.doc.blocks.get(name)
+        if blk.block.is_xref or blk.block.is_xref_overlay:
+            return False
+        self.blocks[name] = None                       # chặn vòng lặp khi block tự tham chiếu
+        sub = Extractor(self.doc, False, self.blocks)
+        sub.layers, sub.n = self.layers, self.n
+        attdefs = []
+        for e in blk:
+            if e.dxftype() == "ATTDEF":
+                attdefs.append({"tag": e.dxf.tag, "point": _pt(e.dxf.insert), "height": _r(e.dxf.height, 4),
+                                "default": e.dxf.get("text", ""), "prompt": e.dxf.get("prompt", "")})
+                continue
+            sub.entity(e, name, depth + 1)
+        sub.finish_leaders()
+        for k, v in sub.notes.items():
+            self.notes[k] += v
+        self.review += sub.review
+        bp = blk.block.dxf.get("base_point", (0, 0, 0))
+        self.blocks[name] = {"base": _pt(bp), "entities": sub.entities, "attdefs": attdefs}
+        return True
 
     # ------------------------------------------------ khung
     def khung_meta(self):
@@ -382,9 +423,9 @@ def _num(v, dec=4):
     return s.replace(".", ",")
 
 
-def extract(doc, src=None):
-    """(spec, thống kê). Chỉ model space; layout giấy ghi vào review."""
-    ex = Extractor(doc)
+def extract(doc, src=None, explode=False):
+    """(spec, thống kê). Chỉ model space; layout giấy ghi vào review. explode: phân rã block thay vì giữ."""
+    ex = Extractor(doc, explode)
     for e in doc.modelspace():
         ex.entity(e)
     ex.finish_leaders()
@@ -409,6 +450,8 @@ def extract(doc, src=None):
             "source": {"path": str(src) if src else None, "kieu": "dwg", "dxfversion": doc.dxfversion},
             "layers": list(ex.layers.values()), "entities": ex.entities,
             "validation": {}}
-    stats = {"so_entity": len(ex.entities), "theo_loai": dict(Counter(x["type"] for x in ex.entities)),
+    if ex.blocks:
+        spec["blocks"] = {k: v for k, v in ex.blocks.items() if v is not None}
+    stats = {"so_block": len(ex.blocks), "so_entity": len(ex.entities), "theo_loai": dict(Counter(x["type"] for x in ex.entities)),
              "can_duyet": ex.review, "ghi_chu": dict(ex.notes), "so_khung": len(frames)}
     return spec, stats

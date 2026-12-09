@@ -3,6 +3,7 @@
 
 Hai nơi áp dụng: tài liệu ezdxf (ghi DXF không cần AutoCAD) và tài liệu AutoCAD qua COM."""
 import math
+from pathlib import Path
 
 from . import config
 
@@ -27,6 +28,19 @@ def style_values(group):
         "dimdsep": ds["dimdsep"],
         "ltscale": g[t["ltscale"]["theo"]],
     }
+
+
+def text_font():
+    """{font_file, typeface} của kiểu chữ TCVN: font đầu tiên trong font_uu_tien có trên máy (Windows Fonts, font
+    người dùng); không thấy font nào thì lấy font_file mặc định."""
+    import os
+    ts = config.tcvn_cad()["text_style"]
+    dirs = [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
+            Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "Windows" / "Fonts"]
+    for f in ts.get("font_uu_tien", []):
+        if any((d / f["font_file"]).is_file() for d in dirs):
+            return dict(f)
+    return {"font_file": ts["font_file"], "typeface": ts["typeface"]}
 
 
 def arrow_points():
@@ -68,7 +82,7 @@ def setup_dxf(doc, group, extra_layers=(), scale=1.0):
         doc.layers.add(name, color=color, linetype=ltype, lineweight=lweight).dxf.plot = 1 if plot else 0
     ts = t["text_style"]
     if ts["ten"] not in doc.styles:
-        doc.styles.add(ts["ten"], font=ts["font_file"])
+        doc.styles.add(ts["ten"], font=text_font()["font_file"])
     ds = t["dim_style"]
     if ds["mui_ten_block"] not in doc.blocks:
         blk = doc.blocks.new(ds["mui_ten_block"])
@@ -125,7 +139,7 @@ def setup_com(doc, group, extra_layers=(), scale=1.0):
         lay.Plottable = plot
     ts = t["text_style"]
     st = com_retry(lambda: doc.TextStyles.Add(ts["ten"]))
-    st.SetFont(ts["typeface"], False, False, 0, 34)
+    st.SetFont(text_font()["typeface"], False, False, 0, 34)
     ds = t["dim_style"]
     try:
         com_retry(lambda: doc.Blocks.Item(ds["mui_ten_block"]))

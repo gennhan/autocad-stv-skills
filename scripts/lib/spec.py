@@ -36,7 +36,7 @@ ENTITY_FIELDS = {
     "angular_dimension": ("center", "p1", "p2", "dimline"),
 }
 POINT_FIELDS = ("start", "end", "center", "point", "p1", "p2", "dimline", "chord", "text_point")
-POSITIVE_FIELDS = ("radius", "height", "width", "size")
+POSITIVE_FIELDS = ("radius", "height", "width", "size", "width_factor")
 
 
 def load(path):
@@ -55,6 +55,23 @@ def normalize(spec):
         spec.setdefault(key, [])
     spec.setdefault("validation", {})
     return spec
+
+
+def khung_of(meta):
+    """metadata.khung chuẩn hóa: True → khung theo kho_giay; dict giữ khóa kho, mau, goc, thuoc_tinh. None = không có."""
+    kh = meta.get("khung")
+    if not kh:
+        return None
+    if kh is True:
+        kh = {}
+    out = dict(kh)
+    out.setdefault("kho", meta.get("kho_giay") or config.site()["ban_ve"]["kho_giay_mac_dinh"])
+    out["kho"] = str(out["kho"]).upper()
+    if not out.get("mau"):
+        from . import khung as khmod
+        out["mau"] = khmod.default_mau(out["kho"])
+    out.setdefault("goc", [0.0, 0.0])
+    return out
 
 
 def layer_of(entity):
@@ -170,6 +187,14 @@ def validate(spec, profile=None, spec_path=None):
     if "drawing_scale" in meta:
         rep.check("drawing_scale", finite(meta["drawing_scale"]) and float(meta["drawing_scale"]) > 0,
                   f"drawing_scale = {meta['drawing_scale']!r} (hệ số mm thật / mm giấy, > 0)")
+    kh = khung_of(meta)
+    if kh is not None:
+        from . import khung as khmod
+        rep.check("khung:kho", str(kh.get("kho", "")).upper() in khmod.data()["kho_giay"],
+                  f"khổ {kh.get('kho')!r} (A0–A4)")
+        rep.check("khung:mau", kh.get("mau") in khmod.data()["khung_ten"], f"mẫu khung tên {kh.get('mau')!r} (TK, BK)")
+        g = kh.get("goc", [0, 0])
+        rep.check("khung:goc", is_point(g), f"goc = {g!r}")
 
     entities = spec.get("entities", [])
     rep.check("co_entity", bool(entities), "spec không có entity nào")

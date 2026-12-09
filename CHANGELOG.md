@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 0.3.0-lo1 – 09/12/2026 (GĐ3 lô 1: khung bản vẽ mẫu cơ quan)
+- `scripts/tao_khung.py --trich`: đọc DWG mẫu A0–A4 (bản sao, phiên AutoCAD riêng) → `data/khung_mau.json` (khổ, lề đo được, sha256, nét + nhãn khung tên TK 185×55 và BK 185×40); họ tên/ngày → `config/site.local.json`.
+- `scripts/lib/khung.py`: block khung `STV_KHUNG_A0..A4` và khung tên `STV_KHUNG_TEN`, `STV_KHUNG_TEN_BK` có thuộc tính (ezdxf và COM); điền từ khung tên đọc được (giữ đúng hàng người ký), co chữ vừa ô theo metric font (`lib/chu.py`); `mac_dinh: false` cho tài liệu dựng lại.
+- Spec: `metadata.khung`, `metadata.title_block`; text `width_factor`. `draw_spec` chèn khung theo `drawing_scale`.
+- `tcvn_setup.py --khung [--mau BK] [--ty-le]`: template DXF/DWT có khung + khung tên.
+- W1 `--khung mau`: thay khung/khung tên PDF bằng block mẫu; chữ W1 giữ chiều dài dòng như PDF.
+- Kiểu chữ TCVN ưu tiên font **TCVN 7284** (có trên máy), dự phòng Arial.
+- `acad_link`: `com_attr()` thử lại khi AutoCAD bận; từ chối dùng phiên trùng PID một AutoCAD có sẵn (không bao giờ Quit/kill phiên người dùng).
+- 55 test offline (thêm `tests/test_khung.py`); `samples/mau_co_khung.json`.
+
 ## 0.2.0 – 09/12/2026 (GĐ2: W1 PDF vector → DWG)
 - `scripts/pdf/`: port pdfparse (XCH37) – `geom`, `classify`, `text`, `dims`, `views` nguyên văn; `analyze.py` viết lại từ `extract.py` không phụ thuộc thư mục dự án; `title_block.py` đọc khung tên tự động (nhãn ô + vị trí ô, `data/pdf_w1.json`); `to_spec.py` dựng spec; `verify.py` chồng hình vector hai chiều + kiểm DIMENSION trong DXF và trong AutoCAD.
 - Sửa lõi pdfparse (đánh dấu `[STV]`):

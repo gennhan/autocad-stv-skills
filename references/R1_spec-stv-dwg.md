@@ -21,6 +21,7 @@ Kế thừa ý tưởng từ spec image-redraw v2 của repo tham khảo (xem `N
 - `units`: `unitless`, `mm`, `cm`, `m`, `in`, `ft`. Khi không có căn cứ tỷ lệ vật lý thì dùng `unitless`, không mặc định mm.
 - `profile`: `thiet-ke`, `strict-dimensioned`, `general`, `hybrid`, `visual-trace`, `geometry-only` (xem R2).
 - `kho_giay` chọn nhóm nét. `nhom_net` ghi đè trực tiếp (`0.5` hoặc `0.7`).
+- `khung` (tùy chọn): `true` hoặc `{"kho", "mau": "TK"|"BK", "goc": [x, y], "thuoc_tinh": {...}, "mac_dinh": true}` – chèn khung + khung tên mẫu cơ quan (R5). `title_block` (tùy chọn): `ten`, `ky_hieu`, `vat_lieu`, `ty_le`, `khoi_luong`, `san_pham`, `to_so`, `so_to`, `chu_ky` – điền vào thuộc tính khung tên.
 - `drawing_scale` (tùy chọn, mặc định 1): hệ số k của bản vẽ vẽ trong model space ở tỷ lệ 1:k (mm thật / mm giấy). Đặt DIMSCALE = k và LTSCALE = nét đậm × k. Chiều cao chữ trong entity `text` đã tính theo model nên không nhân thêm.
 - `layers`: chỉ khai báo layer **thêm** ngoài bảng TCVN, dạng `{"name", "color", "linetype", "net": "dam"|"manh", "in": true}`.
 
@@ -45,7 +46,7 @@ Tọa độ là tọa độ CAD (không phải pixel). Góc tính bằng độ.
 | `circle` | `center`, `radius` | Net dam |
 | `arc` | `center`, `radius`, `start_angle`, `end_angle` | Net dam |
 | `center_mark` | `center`, tùy chọn `size` (tổng dài) hoặc `radius` (khi đó size = 2r + 6) | Duong tam |
-| `text` | `text`, `point`, tùy chọn `height` (mặc định 3,5), `rotation` | Chu |
+| `text` | `text`, `point`, tùy chọn `height` (mặc định 3,5), `rotation`, `width_factor` (hệ số rộng chữ) | Chu |
 | `mtext` | `text`, `point`, `width` | Chu |
 | `linear_dimension` | `p1`, `p2`, `dimline`, tùy chọn `angle` (0 = ngang, 90 = đứng), `text` | Kich thuoc |
 | `aligned_dimension` | `p1`, `p2`, `dimline`, tùy chọn `text` | Kich thuoc |

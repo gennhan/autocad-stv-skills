@@ -114,6 +114,7 @@ class ComSession:
         self.created = False
         self.pid = None
         self._opened = []
+        self._foreign = set()      # PID AutoCAD có trước khi mở phiên: không bao giờ taskkill
 
     def __enter__(self):
         return self.connect()
@@ -130,6 +131,8 @@ class ComSession:
             except Exception as exc:
                 raise AcadError(f"Không có phiên AutoCAD {self.version} ({self.progid}) đang chạy để gắn vào") from exc
         else:
+            before = _acad_pids()
+            self._foreign = set(before)
             try:
                 self.acad = client.DispatchEx(self.progid)
             except Exception as exc:
@@ -137,6 +140,13 @@ class ComSession:
                                 "Kiểm bản cài và ProgID trong config/site.local.json") from exc
             self.created = True
         self.pid = self._pid()
+        if self.created and self.pid in before:
+            # DispatchEx trả về một AutoCAD đã chạy từ trước (có thể là phiên người dùng): không được coi là phiên
+            # riêng – không Quit, không taskkill
+            self.created = False
+            self.acad = None
+            raise AcadError(f"DispatchEx trả về AutoCAD có sẵn (PID {self.pid}), không phải phiên mới: dừng để "
+                            "không đụng phiên người dùng")
         try:
             self._wait_ready()
         except Exception:
@@ -190,7 +200,7 @@ class ComSession:
         """Mở bản vẽ; một số bản AutoCAD trả proxy thay vì document → tìm lại theo FullName."""
         full = str(Path(path).resolve())
         same = lambda d: os.path.normcase(com_attr(d, "FullName")) == os.path.normcase(full)  # noqa: E731
-        for i in range(com_retry(lambda: self.acad.Documents.Count)):
+        for i in range(com_attr(com_attr(self.acad, "Documents"), "Count")):
             d = com_retry(lambda i=i: self.acad.Documents.Item(i))
             if same(d):
                 return d
@@ -254,11 +264,23 @@ class ComSession:
                 except Exception:
                     pass
                 self.acad = None
-                if self.pid and not _wait_exit(self.pid, exit_timeout):
+                if self.pid and self.pid not in self._foreign and not _wait_exit(self.pid, exit_timeout):
                     subprocess.run(["taskkill", "/PID", str(self.pid)], capture_output=True)
                     if not _wait_exit(self.pid, 15):
                         subprocess.run(["taskkill", "/F", "/PID", str(self.pid)], capture_output=True)
         self.acad = None
+
+
+def _acad_pids():
+    """PID các acad.exe đang chạy."""
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq acad.exe", "/FO", "CSV", "/NH"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    out = set()
+    for line in r.stdout.splitlines():
+        parts = [x.strip('"') for x in line.split('","')]
+        if len(parts) > 1 and parts[1].isdigit():
+            out.add(int(parts[1]))
+    return out
 
 
 def _alive(pid):

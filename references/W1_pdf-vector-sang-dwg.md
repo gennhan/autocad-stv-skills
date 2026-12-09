@@ -8,11 +8,12 @@ Không dùng cho PDF scan (ảnh). Trang chỉ có ảnh thì bộ phân tích k
 ```
 py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf ban_ve.pdf --page 3 --out outputs/p03.dwg
     [--meta meta.json] [--ty-le 1:2] [--backend dxf|com] [--version 2027]
-    [--spec-only] [--no-overlay] [--khong-kiem-dwg] [--report r.json]
+    [--khung pdf|mau] [--spec-only] [--no-overlay] [--khong-kiem-dwg] [--report r.json]
 ```
 - `--out .dxf`: không cần AutoCAD. `--out .dwg`: ghi DXF rồi mở **phiên AutoCAD riêng** chuyển sang DWG, sau đó mở lại DWG để kiểm (bỏ bằng `--khong-kiem-dwg`).
 - `--meta`: JSON khai báo hoặc ghi đè khung tên khi đọc tự động sai, ví dụ `{"ty_le": "1:2", "ky_hieu": "…", "ten": "…"}`.
 - `--ty-le`: ép tỷ lệ chính của bản vẽ.
+- `--khung mau`: thay nét khung và khung tên của PDF bằng block khung mẫu cơ quan có thuộc tính, điền từ khung tên đọc được (R5). Mặc định `pdf`: giữ nét gốc.
 
 Kết quả nằm cạnh `--out`:
 
@@ -34,7 +35,7 @@ Kết quả nằm cạnh `--out`:
 ## Hệ tọa độ và tỷ lệ
 - Model space = tọa độ tờ (mm giấy) × **k0**, trục y lên, gốc ở góc dưới-trái tờ. In model space ở tỷ lệ 1:k0 sẽ ra đúng tờ gốc.
 - **k0** (`metadata.drawing_scale`) lấy từ tỷ lệ khung tên. Có một trường hợp ngoại lệ: nếu ≥ 60 % kích thước ghép được (tối thiểu 3 cái) nằm ở hình chiếu có tỷ lệ đo thống nhất khác khung tên, thì dùng tỷ lệ đo và đưa vào `needs_review`. Trường hợp này thường gặp khi trang bị in thu nhỏ hoặc phóng to. Không có khung tên thì lấy tỷ lệ chiếm đa số, cuối cùng là 1:1 (cần duyệt).
-- DIMSCALE = k0. LTSCALE = bề rộng nét đậm × k0. Chiều cao chữ = cỡ chữ PDF × 0,716 × k0 [KN].
+- DIMSCALE = k0. LTSCALE = bề rộng nét đậm × k0. Chiều cao chữ = cỡ chữ PDF × 0,716 × k0 [KN]. Hệ số rộng chữ (`width_factor`) tính theo metric font CAD sao cho dòng chữ dài đúng như PDF (font CAD khác font PDF).
 - Hình chiếu có tỷ lệ riêng k_v ≠ k0 (hình trích, mặt cắt 2:1…) vẫn vẽ theo bố cục tờ. Kích thước của hình chiếu đó mang `measure_factor = k_v / k0`, tức DIMLFAC, để chữ số ghi đúng kích thước thật.
 
 ## Nét → layer

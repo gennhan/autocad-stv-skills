@@ -60,7 +60,7 @@ def read(S):
     ck = cfg["chu_ky"]
     left = sorted([it for it in items if id(it) not in used and ck["dx"][0] <= it["dx"] <= ck["dx"][1]
                    and ck["dy"][0] <= it["dy"] <= ck["dy"][1]], key=lambda it: -it["dx"])
-    sig = {}
+    sig, rows = {}, []
     for a in left:
         if id(a) in used:
             continue
@@ -69,9 +69,11 @@ def read(S):
         if mates:
             b = max(mates, key=lambda b: b["dx"])
             sig[a["chu"]] = b["chu"]
+            rows.append({"chuc_danh": a["chu"], "ho_ten": b["chu"], "dy": round(a["dy"], 2)})
             used |= {id(a), id(b)}
     if sig:
         out["chu_ky"], src["chu_ky"] = sig, "vi_tri"
+        out["chu_ky_hang"] = sorted(rows, key=lambda r: -r["dy"])     # dy: cao độ dòng tính từ đáy khung tên
     # 3) theo vị trí ô
     for key, o in cfg["o"].items():
         if key in out:

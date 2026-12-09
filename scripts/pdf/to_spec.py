@@ -14,7 +14,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from lib import config
+from lib import chu, config
 from . import classify as C
 from . import views as V
 from .common import parse_scale, scale_str
@@ -61,7 +61,7 @@ def choose_k0(S):
 
 
 class Builder:
-    def __init__(self, S, res, k0=None):
+    def __init__(self, S, res, k0=None, khung_mau=False):
         self.S, self.res = S, res
         cfg = _cfg()
         self.layer_net = cfg["layer_theo_loai_net"]
@@ -77,6 +77,42 @@ class Builder:
         self.consumed_texts = set()
         self.notes = []          # (mức, tên, nội dung) cho báo cáo
         self.n = Counter()
+        self.khung = self._khung_mau() if khung_mau else None
+
+    def _khung_mau(self):
+        """Thay khung + khung tên vẽ rời của PDF bằng block khung mẫu (lib/khung.py) khi tờ là khổ chuẩn, khung
+        đúng lề mẫu và khung tên 185×55 (TK) hoặc 185×40 (BK). Không thỏa thì giữ nét PDF và báo."""
+        from lib import khung
+        S = self.S
+        kho = _paper_name(S.W, S.H, strict=True)
+        why = []
+        if kho is None:
+            why.append("khổ %.0f×%.0f không phải A0–A4" % (S.W, S.H))
+        if not (S.frame_found and S.tb_found):
+            why.append("không thấy khung bản vẽ/khung tên")
+        mau = None
+        if not why:
+            W, H, le = khung.paper(kho)
+            if abs(S.W - W) > 2 or abs(S.H - H) > 2:
+                why.append("khổ %s nhưng hướng giấy khác mẫu (%.0f×%.0f)" % (kho, S.W, S.H))
+            x0, y0, x1, y1 = S.frame
+            dev = max(abs(x0 - le["trai"]), abs(y0 - le["tren"]), abs(S.W - x1 - le["phai"]), abs(S.H - y1 - le["duoi"]))
+            if dev > 1.5:
+                why.append("lề khung PDF lệch mẫu %.1f mm" % dev)
+            tw, th = S.tb[2] - S.tb[0], S.tb[3] - S.tb[1]
+            for m in ("TK", "BK"):
+                w, h = khung.title_spec(m)[:2]
+                if abs(tw - w) <= 2 and abs(th - h) <= 2:
+                    mau = m
+            if mau is None:
+                why.append("khung tên PDF %.0f×%.0f khác mẫu 185×55 / 185×40" % (tw, th))
+        if why:
+            self.notes.append(("canh_bao", "khung_mau", "giữ khung của PDF: " + "; ".join(why)))
+            return None
+        vals = khung.values_from_title({k: v for k, v in S.title.items() if not k.startswith("_")}, mau)
+        if "TY_LE" in vals and self.k0_src.startswith("do_tu_kich_thuoc"):
+            vals["TY_LE"] = scale_str(self.k0)        # khung tên PDF ghi sai tỷ lệ (trang in thu nhỏ)
+        return {"kho": kho, "mau": mau, "goc": [0.0, 0.0], "thuoc_tinh": vals, "mac_dinh": False}
 
     # ------------------------------------------------------------------ tọa độ
     def M(self, p):
@@ -254,6 +290,9 @@ class Builder:
     def geometry(self):
         S = self.S
         bycls = defaultdict(list)
+        if self.khung:
+            # nét khung/khung tên của PDF thay bằng block mẫu: coi như đã tiêu thụ (verify bỏ qua)
+            self.consumed_prims.update(id(p) for p in S.prims if p.cls in (C.KHUNG, C.KHUNG_TEN))
         for p in S.prims:
             if id(p) in self.consumed_prims:
                 continue
@@ -285,12 +324,22 @@ class Builder:
     # ------------------------------------------------------------------ chữ
     def texts(self):
         for t in self.S.texts:
+            if self.khung and t.cls == "khung_ten":
+                self.consumed_texts.add(t.id)
             if t.id in self.consumed_texts or not t.text.strip():
                 continue
             layer = self.layer_chu.get(t.cls, self.layer_chu["_mac_dinh"])
-            self.add({"type": "text", "text": t.text, "point": self.M(t.p0),
-                      "height": round(t.size * self.cap * self.k0, 4), "rotation": round(self._dir_deg(t.d), 4),
-                      "layer": layer, "evidence_level": "known", "source_refs": ["pdf:chu:%s" % (t.cls or "khac")]})
+            h = t.size * self.cap * self.k0
+            e = {"type": "text", "text": t.text, "point": self.M(t.p0), "height": round(h, 4),
+                 "rotation": round(self._dir_deg(t.d), 4), "layer": layer, "evidence_level": "known",
+                 "source_refs": ["pdf:chu:%s" % (t.cls or "khac")]}
+            # font CAD khác font PDF: co/giãn chữ để dòng chữ dài đúng như bản gốc (không tràn khung, không đè nét)
+            w = chu.width(t.text, h)
+            if w > 0 and t.length > 0:
+                f = t.length * self.k0 / w
+                if abs(f - 1) > 0.03:
+                    e["width_factor"] = round(max(0.4, min(1.6, f)), 3)
+            self.add(e)
 
     # ------------------------------------------------------------------ spec
     def build(self):
@@ -317,7 +366,7 @@ class Builder:
             "metadata": {"title": tb.get("ten") or "PDF %s tr.%d" % (S.pdf_path, S.page_no), "units": "mm",
                          "profile": "hybrid", "kho_giay": paper, "drawing_scale": self.k0,
                          "ty_le": scale_str(self.k0), "nguon": "%s | trang %d" % (S.pdf_path, S.page_no),
-                         "title_block": tb, "luong": "W1 pdf_to_spec"},
+                         "title_block": tb, "luong": "W1 pdf_to_spec"} | ({"khung": self.khung} if self.khung else {}),
             "source": {"pdf": S.pdf_path, "page": S.page_no, "kho_giay_mm": [round(W, 2), round(H, 2)],
                        "rotation": S.rot, "frame_mm": [round(x, 2) for x in S.frame],
                        "title_block_mm": [round(x, 2) for x in S.tb],
@@ -329,18 +378,21 @@ class Builder:
         return spec
 
 
-def _paper_name(W, H):
+def _paper_name(W, H, strict=False):
     a, b = sorted((W, H))
     for name, (x, y) in {"A4": (210, 297), "A3": (297, 420), "A2": (420, 594), "A1": (594, 841),
                          "A0": (841, 1189)}.items():
         if abs(a - x) < 6 and abs(b - y) < 6:
             return name
+    if strict:
+        return None
     return "A3" if b <= 450 else "A1"
 
 
-def build_spec(S, res, k0=None):
-    """(spec, builder) – builder.notes và builder.consumed_* dùng cho báo cáo."""
-    b = Builder(S, res, k0)
+def build_spec(S, res, k0=None, khung_mau=False):
+    """(spec, builder) – builder.notes và builder.consumed_* dùng cho báo cáo. khung_mau: thay khung/khung tên
+    của PDF bằng block khung mẫu có thuộc tính."""
+    b = Builder(S, res, k0, khung_mau)
     spec = b.build()
     S._consumed_prims = b.consumed_prims      # verify.py bỏ các nét này khi chồng hình
     return spec, b

@@ -258,6 +258,8 @@ def check_dwg(session, dwg_path, spec):
         for e in spec["entities"]:
             k = "dimension" if e["type"].endswith("_dimension") else e["type"]
             want[k] = want.get(k, 0) + 1
+        if spec["metadata"].get("khung"):
+            want["AcDbBlockReference"] = want.get("AcDbBlockReference", 0) + 2      # block khung + khung tên
         spec_dims = [e for e in spec["entities"] if e["type"].endswith("_dimension")]
         rows, overridden = [], 0
         for o, e in zip(dims, spec_dims):

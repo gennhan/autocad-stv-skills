@@ -6,6 +6,7 @@
 | `R2_nghiem-thu.md` | Profile nghiệm thu, các mức kiểm, trạng thái, report contract | Khi đọc báo cáo hoặc kết luận đạt/không đạt |
 | `R3_ket-noi-autocad.md` | Backend COM/MCP, phiên riêng, lỗi COM thường gặp, phiên bản AutoCAD trên máy | Khi chạy script cần AutoCAD hoặc gặp lỗi kết nối |
 | `R4_anh-xa-tcvn-cad.md` | Layer, linetype, lineweight, text style, dimstyle TCVN và nguồn trong `standards/` | Khi tạo template, kiểm/sửa bản vẽ theo TCVN |
+| `R5_khung-ban-ve-mau.md` | Khung A0–A4 và khung tên (TK 185×55, BK 185×40) theo mẫu cơ quan: block, thuộc tính, dùng trong spec/template/W1, trích lại khi đổi mẫu | Khi bản vẽ cần khung tên hoặc tạo template |
 | `W1_pdf-vector-sang-dwg.md` | Luồng PDF vector → DWG: lệnh, hệ tọa độ/tỷ lệ, nét → layer, kích thước, kiểm chồng hình, giới hạn | Khi người dùng đưa PDF bản vẽ cần ra DWG |
 
 Luồng W2 (ảnh → DWG), W3 (chuẩn hóa DWG) và phần mở rộng W4 (khung tên, bảng kê…) sẽ có tài liệu riêng khi xây xong (GĐ3–GĐ5).

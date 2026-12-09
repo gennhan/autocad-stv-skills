@@ -160,7 +160,7 @@ class DxfWriter:
 
     def text(self, e):
         a = self._attr(e) | {"style": e.get("text_style", self.text_style), "height": float(e.get("height", self.text_h)),
-                             "rotation": float(e.get("rotation", 0))}
+                             "rotation": float(e.get("rotation", 0)), "width": float(e.get("width_factor", 1.0))}
         self.msp.add_text(str(e["text"]), dxfattribs=a).set_placement(e["point"][:2])
 
     def mtext(self, e):
@@ -192,6 +192,11 @@ class DxfWriter:
             d.user_location_override(loc)
         d.render()
         return note
+
+    def khung(self, kh, scale, values):
+        from lib import khung
+        return khung.insert_dxf(self.msp, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
+                                kh.get("mac_dinh", True))
 
     def save(self, path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -268,6 +273,8 @@ class ComWriter:
         obj.StyleName = e.get("text_style", self.text_style)
         if "rotation" in e:
             obj.Rotation = math.radians(float(e["rotation"]))
+        if "width_factor" in e:
+            obj.ScaleFactor = float(e["width_factor"])
         self._props(obj, e)
 
     def mtext(self, e):
@@ -323,6 +330,11 @@ class ComWriter:
         self._props(obj, e)
         return note
 
+    def khung(self, kh, scale, values):
+        from lib import khung
+        return khung.insert_com(self.doc, kh["kho"], kh["mau"], tuple(kh["goc"][:2]), scale, values, self.text_style,
+                                kh.get("mac_dinh", True))
+
     def save(self, path):
         return self.session.save_as(self.doc, path)
 
@@ -348,6 +360,14 @@ def render(spec, writer, rep):
             getattr(writer, t)(e)
         made[t] += 1
     rep.metrics.update({"da_ve": dict(made), "bo_qua": dict(skipped), "tong_da_ve": sum(made.values())})
+    kh = specmod.khung_of(spec["metadata"])
+    if kh is not None:
+        from lib import khung
+        vals = khung.values_from_title(spec["metadata"].get("title_block"), kh["mau"])
+        vals.update({k: str(v) for k, v in (kh.get("thuoc_tinh") or {}).items()})
+        scale = float(spec["metadata"].get("drawing_scale", 1.0))
+        rep.metrics["khung"] = writer.khung(kh, scale, vals)
+        rep.metrics["khung"]["thuoc_tinh"] = vals
 
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None):

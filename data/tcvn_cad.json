@@ -41,8 +41,12 @@
     "radial_dimension": "Kich thuoc", "diameter_dimension": "Kich thuoc", "angular_dimension": "Kich thuoc"
   },
   "text_style": {
-    "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Font Arial là [KN] vì máy không có ISOCPEUR.",
+    "_nguon": "C02 §3 (khổ chữ 2,5 · 3,5 · 5 · 7 …; toàn bản vẽ một font). Ưu tiên font TCVN 7284 (chữ kỹ thuật theo TCVN 7284/ISO 3098, đủ dấu tiếng Việt, cùng font kiểu chữ 'CKT' của file mẫu cơ quan); máy không có thì Arial [KN]. ISOCPEUR không có chữ có dấu nên không dùng.",
     "ten": "TCVN",
+    "font_uu_tien": [
+      {"font_file": "TCVN 7284 Regular.ttf", "typeface": "TCVN 7284"},
+      {"font_file": "arial.ttf", "typeface": "Arial"}
+    ],
     "font_file": "arial.ttf",
     "typeface": "Arial",
     "kho_chu_mac_dinh": 3.5,

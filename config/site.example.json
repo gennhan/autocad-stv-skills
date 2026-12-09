@@ -3,11 +3,20 @@
   "autocad": {
     "phien_ban_mac_dinh": "2027",
     "phien_ban": {
-      "2027": {"progid": "AutoCAD.Application.26", "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2027\\acad.exe"},
-      "2020": {"progid": "AutoCAD.Application.23", "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2020\\acad.exe",
-               "_ghi_chu": "Máy GENNHAN01 (09/12/2026): ProgID còn trong registry nhưng acad.exe 2020 đã gỡ → 'Class not registered'."}
+      "2027": {
+        "progid": "AutoCAD.Application.26",
+        "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2027\\acad.exe"
+      },
+      "2020": {
+        "progid": "AutoCAD.Application.23",
+        "acad_exe": "C:\\Program Files\\Autodesk\\AutoCAD 2020\\acad.exe",
+        "_ghi_chu": "Máy GENNHAN01 (09/12/2026): ProgID còn trong registry nhưng acad.exe 2020 đã gỡ → 'Class not registered'."
+      }
     },
-    "backend_uu_tien": ["mcp", "com"],
+    "backend_uu_tien": [
+      "mcp",
+      "com"
+    ],
     "gan_phien_dang_mo": false,
     "hien_cua_so": true,
     "template_dwt": "",
@@ -17,5 +26,18 @@
     "kho_giay_mac_dinh": "A3",
     "don_vi": "mm"
   },
-  "python": "py -3.14"
+  "python": "py -3.14",
+  "co_quan": {
+    "ten_hien_thi_khung_ten": "",
+    "_ghi_chu": "Để trống: lấy tên cơ quan trong DWG mẫu (data/khung_mau.json)."
+  },
+  "khung": {
+    "thu_muc_mau": "D:\\Claude\\AutoCAD STV Skills\\Template",
+    "_ghi_chu": "Thư mục 'Mau A0.dwg' … 'Mau A4.dwg' để chạy scripts/tao_khung.py --trich."
+  },
+  "khung_ten_mac_dinh": {
+    "_ghi_chu": "Họ tên/ngày mặc định theo mẫu khung tên (TK, BK). tao_khung.py ghi phần này vào site.local.json.",
+    "TK": {},
+    "BK": {}
+  }
 }

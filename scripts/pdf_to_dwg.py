@@ -25,7 +25,7 @@ from pdf.to_spec import build_spec  # noqa: E402
 
 
 def run(pdf, page, out, meta=None, k0=None, backend="dxf", version=None, spec_only=False, overlay=True,
-        report_path=None, check_dwg=True):
+        report_path=None, check_dwg=True, khung_mau=False):
     t0 = time.time()
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -33,7 +33,7 @@ def run(pdf, page, out, meta=None, k0=None, backend="dxf", version=None, spec_on
     rep = Report("stv.pdf_to_dwg", "hybrid", [str(Path(pdf).resolve())])
     S, res = analyze_page(pdf, page, meta)
     try:
-        spec, b = build_spec(S, res, k0)
+        spec, b = build_spec(S, res, k0, khung_mau)
         st = res["stats"]
         tb = spec["metadata"]["title_block"]
         rep.metrics.update({
@@ -43,7 +43,7 @@ def run(pdf, page, out, meta=None, k0=None, backend="dxf", version=None, spec_on
             "so_dimension": sum(v for k, v in b.n.items() if k.endswith("_dimension")),
             "entity_theo_loai": dict(b.n), "so_net_pdf": st["so_net"], "so_net_thay_bang_dimension":
                 len(b.consumed_prims), "khung_ten": {k: v for k, v in tb.items() if k != "chu_ky"},
-            "thoi_gian_phan_tich_s": st["thoi_gian_s"]})
+            "thoi_gian_phan_tich_s": st["thoi_gian_s"], "khung_mau": b.khung})
         # khả năng đọc
         rep.check("khung_ban_ve", st["khung_ban_ve_tim_thay"], "không thấy khung bản vẽ: dùng khung mặc định",
                   "canh_bao")
@@ -127,6 +127,9 @@ def main(argv=None):
     ap.add_argument("--version", help="Phiên bản AutoCAD trong config (vd 2027)")
     ap.add_argument("--spec-only", action="store_true", help="Chỉ sinh spec, không vẽ")
     ap.add_argument("--no-overlay", action="store_true", help="Không xuất ảnh chồng hình PNG")
+    ap.add_argument("--khung", choices=["pdf", "mau"], default="pdf",
+                    help="pdf: giữ nét khung/khung tên của PDF (mặc định); mau: thay bằng block khung mẫu cơ quan có "
+                         "thuộc tính, điền từ khung tên đọc được")
     ap.add_argument("--khong-kiem-dwg", action="store_true",
                     help="Đích .dwg: bỏ bước mở lại DWG trong AutoCAD để kiểm entity và chữ số kích thước")
     ap.add_argument("--report")
@@ -140,7 +143,7 @@ def main(argv=None):
             raise SystemExit(f"Tỷ lệ không hợp lệ: {a.ty_le}")
     report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
     rep = run(a.pdf, a.page, a.out, meta, k0, a.backend, a.version, a.spec_only, not a.no_overlay, report,
-              not a.khong_kiem_dwg)
+              not a.khong_kiem_dwg, a.khung == "mau")
     print(rep.summary())
     print("Báo cáo:", report)
     return 0 if rep.status in ("pass", "pass_with_warnings", "needs_review") else 1

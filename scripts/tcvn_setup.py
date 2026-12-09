@@ -6,6 +6,8 @@
   py -3.14 scripts/tcvn_setup.py --in ban_ve.dwg --out ban_ve_tcvn.dwg --com           (áp vào bản sao của DWG có sẵn)
   py -3.14 scripts/tcvn_setup.py --in ban_ve.dwg --out ban_ve_tcvn.dwg --com --attach  (dùng phiên AutoCAD đang mở)
   py -3.14 scripts/tcvn_setup.py --show --kho-giay A2                                  (chỉ in trị số)
+  py -3.14 scripts/tcvn_setup.py --out STV_A3.dwt --kho-giay A3 --khung --com          (template có khung + khung tên)
+  py -3.14 scripts/tcvn_setup.py --out STV_A4_BK.dxf --kho-giay A4 --khung --mau BK --ty-le 1:1
 """
 import argparse
 import json
@@ -26,9 +28,17 @@ def main(argv=None):
     ap.add_argument("--attach", action="store_true", help="Gắn vào phiên AutoCAD đang mở")
     ap.add_argument("--version", help="Phiên bản AutoCAD trong config")
     ap.add_argument("--show", action="store_true", help="Chỉ in trị số đã tính")
+    ap.add_argument("--khung", action="store_true", help="Chèn khung bản vẽ + khung tên mẫu cơ quan (data/khung_mau.json)")
+    ap.add_argument("--mau", choices=["TK", "BK"], help="Mẫu khung tên: TK 185×55 (bản vẽ), BK 185×40 (bảng kê)")
+    ap.add_argument("--ty-le", default="1:1", help="Tỷ lệ bản vẽ trong model space (khung chèn × k, DIMSCALE = k)")
     a = ap.parse_args(argv)
 
     group = config.line_group(a.kho_giay, a.nhom_net)
+    from pdf.common import parse_scale
+    k = parse_scale(a.ty_le) or 1.0
+    if a.khung and not a.kho_giay:
+        raise SystemExit("--khung cần --kho-giay")
+    vals = {"TY_LE": a.ty_le} if a.khung else None
     if a.show or not a.out:
         print(json.dumps(tcvn_setup.style_values(group), ensure_ascii=False, indent=2))
         return 0
@@ -40,7 +50,10 @@ def main(argv=None):
             raise SystemExit("Không dùng --com thì chỉ ghi được .dxf")
         import ezdxf
         doc = ezdxf.readfile(a.src) if a.src else ezdxf.new("R2018", setup=False)
-        v = tcvn_setup.setup_dxf(doc, group)
+        v = tcvn_setup.setup_dxf(doc, group, scale=k)
+        if a.khung:
+            from lib import khung
+            khung.insert_dxf(doc.modelspace(), a.kho_giay, a.mau, scale=k, values=vals)
         out.parent.mkdir(parents=True, exist_ok=True)
         doc.saveas(out)
         print(f"Đã ghi {out} (nhóm nét {v['group']})")
@@ -48,7 +61,14 @@ def main(argv=None):
     from lib.acad_link import ComSession
     with ComSession(version=a.version, attach=a.attach) as s:
         doc = s.open(a.src) if a.src else s.new_document()
-        v, warnings = tcvn_setup.setup_com(doc, group)
+        v, warnings = tcvn_setup.setup_com(doc, group, scale=k)
+        if a.khung:
+            from lib import khung
+            khung.insert_com(doc, a.kho_giay, a.mau, scale=k, values=vals)
+            try:
+                doc.Application.ZoomExtents()
+            except Exception:
+                pass
         s.save_as(doc, out)
         if not a.attach:
             s.close_doc(doc)

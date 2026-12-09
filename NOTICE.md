@@ -14,6 +14,9 @@ Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-s
 
 `scripts/pdf/` (GĐ2): `geom.py`, `classify.py`, `text.py`, `dims.py`, `views.py` là bản port nguyên văn từ `pdfparse/` (bản 09/12/2026). Chỗ sửa đánh dấu `[STV]` và ghi trong CHANGELOG. `analyze.py` viết lại từ `pdfparse/extract.py`, bỏ phụ thuộc thư mục dự án. `common.py`, `title_block.py`, `to_spec.py`, `verify.py` là mã mới.
 
+## Khung bản vẽ mẫu cơ quan (người dùng cung cấp)
+`D:\Claude\AutoCAD STV Skills\Template\Mau A0.dwg` … `Mau A4.dwg` (09/12/2026). `scripts/tao_khung.py` trích nét và nhãn của block `Khung ten 1`, `Khung ten BK` cùng kích thước khung vào `data/khung_mau.json` (kèm sha256). Không chép file DWG vào repo. Họ tên người ký trong mẫu chỉ ghi vào `config/site.local.json`.
+
 ## STV Mechanical Standard
 https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submodule `standards/` (tag v1.1.0). Đây là nguồn của mọi trị số tiêu chuẩn.
 

@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## 0.5.0 – 09/12/2026 (GĐ5: W2 ảnh/scan → DWG)
+- `scripts/image/preflight.py`: đọc ảnh/trang PDF, chất lượng, khung trong (tứ giác lớn nhất), khổ giấy theo tỉ lệ khung tên/khung, nắn phối cảnh về hệ tờ 10 px/mm.
+- `scripts/image/trace.py`: đường tròn (HOUGH_GRADIENT_ALT + kiểm mực chu vi), vùng chữ (bỏ thành phần mảnh-dài, chuỗi gạch; gộp cùng dòng), nét ngang/đứng (dải + bề dày, nét đứt khuất/tâm), cung/xiên/gạch mặt cắt trên xương, đậm/mảnh, khung.
+- `scripts/image/to_spec.py`, `verify.py`, `scripts/image_to_dwg.py`: spec visual-trace, ảnh cắt vùng chữ + `chu.json` do agent đọc (xoay, evidence), `--khung mau`, chồng hình raster hai chiều (loại vùng chữ/khung ở cả hai phía).
+- 82 test offline (thêm `tests/test_w2.py` – ảnh scan giả sinh trong test).
+
 ## 0.4.0 – 09/12/2026 (GĐ4: W3 rà soát – sửa DWG theo TCVN)
 - `lib/dwg_doc.py`: đọc/ghi DWG qua AutoCAD (bản sao → DXF tạm, tên tạm riêng mỗi lần) + ezdxf.
 - `lib/tcvn_audit.py` + `scripts/tcvn_audit.py`: rà soát đơn vị, layer (gợi ý ánh xạ theo tên/nội dung/kiểu nét/bề rộng – `data/w3_tcvn.json`), ByLayer, chữ (font SHX, TCVN3, rỗng, cỡ nhỏ), dimstyle (dấu phẩy, mũi tên 30°, DIMTAD, ghi đè), nét dài 0/trùng, khung (block, polyline, 4 LINE rời, khung trong 20/5; chọn khổ khớp nhất), mục dọn được, C10 A1/A2/A3/A5/A6/C5/C6/D7; hồ sơ Markdown.

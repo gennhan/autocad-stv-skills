@@ -1,0 +1,60 @@
+# W2 – Ảnh/scan → DWG
+
+Dựng bản vẽ từ ảnh chụp hoặc scan (PNG/JPG/TIFF, hoặc trang PDF chỉ chứa ảnh). Nét được vector hóa tự động. **Chữ do agent đọc** từ các ảnh cắt sẵn, không có OCR tự động.
+
+**Nguyên tắc:** kích thước suy từ pixel chỉ là `scaled`, tức đã hiệu chuẩn theo khổ giấy chuẩn suy ra từ khung. Đó **không phải số đo vật lý**. Profile mặc định là `visual-trace`. Muốn dùng làm bản vẽ chế tạo thì phải đối chiếu từng số ghi (đưa vào spec dưới dạng kích thước `known`, theo W4).
+
+PDF vector thì dùng W1. Chỉ dùng W2 khi trang không có nét vector.
+
+## Lệnh
+```
+scripts/image_to_dwg.py --anh scan.png --out ra.dxf|.dwg [--trang 3] [--kho A3] [--ty-le 1:2]
+                        [--chu chu.json] [--khung anh|mau] [--px-mm 10] [--backend dxf|com]
+```
+**Quy trình hai lượt:**
+1. **Lượt 1** (chưa có `--chu`): ra spec, DXF/DWG chỉ có nét, ảnh nắn `*.nan.png`, ảnh chồng hình `*.chong_hinh.png`, danh sách vùng chữ `*.vung_chu.json` và thư mục ảnh cắt `*_chu/T001.png …`.
+2. **Agent đọc từng ảnh cắt**, ghi `chu.json`, rồi chạy **lượt 2** với `--chu`:
+   ```json
+   {"T001": "Ø20", "T002": "", "T004": {"text": "60", "xoay": 90}, "T009": {"text": "1:2", "evidence": "known"}}
+   ```
+   - Chuỗi rỗng: vùng đó không phải chữ, bỏ qua.
+   - `xoay`: sửa hướng chữ (0 hoặc 90).
+   - `evidence: "unreadable"`: ghi `[UNREADABLE]`, không đoán.
+
+   Agent cũng đọc tỷ lệ ở khung tên để truyền `--ty-le`.
+3. Muốn có kích thước thật (DIMENSION) thì thêm vào spec theo số ghi đọc được (`linear_dimension`… với `text`, theo W4/R1), rồi vẽ lại bằng `draw_spec.py`.
+
+## Trình tự xử lý
+1. **Preflight** (`image/preflight.py`):
+   - Đọc ảnh, xoay theo EXIF.
+   - Chỉ số chất lượng: tương phản, độ nét (phương sai Laplacian), tỷ lệ mực.
+   - Nhị phân Otsu.
+   - **Khung trong**: tứ giác lớn nhất.
+   - **Khổ giấy**: suy từ tỉ lệ bề rộng khung tên (185 mm) trên bề rộng khung (A4 1,0 · A3 0,47 · A2 0,33 · A1 0,23 · A0 0,16). Không thấy khung tên thì theo tỉ lệ cạnh khung (khó phân biệt A0–A2, nên khai `--kho`).
+   - **Nắn phối cảnh**: 4 góc khung → (20; 5)…(W−5; H−5) mm, ra ảnh 10 px/mm.
+2. **Vector hóa** (`image/trace.py`):
+   1. **Đường tròn trước** (HOUGH_GRADIENT_ALT). Giữ khi mực phủ ≥ 85 % chu vi và vòng cách ±0,6 mm thưa mực. Xóa vòng lớn khỏi mực.
+   2. **Chữ**: thành phần liên thông nhỏ, bỏ thành phần mảnh-dài và chuỗi gạch của nét đứt, gom theo dòng ngang rồi dòng đứng, gộp vùng cùng dòng. Vòng nhỏ nằm trong vùng chữ là chữ O/0.
+   3. **Nét ngang/đứng**: phép mở bằng thanh 1,5 mm → dải → đoạn tâm + bề dày. Gộp đoạn hở nhỏ; chuỗi gạch đều → nét khuất (gạch < 9 mm) hoặc đường tâm.
+   4. **Phần còn lại**: khớp đoạn xiên, cung, đường tròn trên xương từng thành phần. Nhiều cung rời cùng tâm thành đường tròn tâm. Đoạn xiên mảnh song song dày đặc thành gạch mặt cắt.
+   5. **Đậm/mảnh**: tách hai cụm bề dày. Nét nằm trên khung hoặc trong khung tên → Khung ten.
+3. **Spec** (`image/to_spec.py`): model = (x·k, (H − y)·k), cùng quy ước với W1. Layer theo `data/pdf_w1.json`. `--khung mau` thay nét khung và chữ khung tên bằng block mẫu (R5).
+4. **Chồng hình raster** (`image/verify.py`): độ phủ (mực được nét vẽ phủ) và độ đúng (nét vẽ nằm trên mực) trong 0,5 mm. Vùng chữ (và khung khi dùng khung mẫu) được loại ở cả hai phía. Chỉ số này đo sự trùng khớp hình ảnh, không chứng minh kích thước.
+
+## Đánh giá trên ảnh "scan giả" (09/12/2026)
+Ảnh lấy từ trang PDF render 200 dpi (≈ 7,8 px/mm), sau đó méo phối cảnh, xoay 1,2°, làm mờ, thêm nhiễu. So với **hình học vector thật** của trang đó (bộ phân tích W1), tính trên hệ tờ:
+
+| Ảnh | Khổ suy ra | Nét W2 trong 0,5 mm của nét thật | Nét thật được W2 vẽ lại | Sai lệch trung vị |
+|---|---|---|---|---|
+| Mẫu tổng hợp | A4 (khung tên 1,000) | 100 % | 98,9 % | 0,15 mm |
+| XCH37 tr.54 | A4 (1,000) | 95,8 % | 94,0 % | 0,08 mm |
+| XCH37 tr.49 | A3 (0,469) | 91,5 % | 98,0 % | 0,075 mm |
+
+Script đánh giá: `_Nghien_cuu/gd5/danh_gia_w2.py`.
+
+## Giới hạn đã biết
+- Chữ không tự OCR (máy không có Tesseract). Agent phải đọc từng ảnh cắt. Chữ đứng có đường kích thước xuyên qua có thể bị cắt thành nhiều vùng hoặc lẫn nét.
+- Chưa dựng DIMENSION, mũi tên, đường dẫn, ký hiệu nhám từ ảnh: chúng còn là nét rời trên layer Net manh.
+- Lỗ nhỏ (r < 1,5 mm), vòng nét chấm gạch, đường cong tự do có thể ra thành các đoạn ngắn hoặc cung rời.
+- Ảnh dưới khoảng 6 px/mm (150 dpi) thì khó tách nét đậm/mảnh và chữ nhỏ; báo cáo sẽ cảnh báo.
+- Chưa thử trên ảnh scan hoặc ảnh chụp thật (chỉ có scan giả). Ảnh chụp nghiêng mạnh, lóa, gấp nếp chưa được xử lý.

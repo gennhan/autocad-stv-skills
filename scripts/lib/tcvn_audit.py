@@ -166,26 +166,51 @@ def find_frames(doc):
     return out
 
 
-def frame_fit(doc, tol=0.5):
-    """Đối tượng model nằm ngoài khung trong của block khung STV (lề 20/5 × k) và đối tượng chồng lên khung tên.
-    Chỉ xét khung là block STV_KHUNG_A* (khung vẽ bằng nét rời không tách được khỏi hình). Không có → None.
-    Trả {khung: [...], ngoai: [...], de_khung_ten: [...]}."""
+def _on_rect(e, rects, tol):
+    """Đối tượng là chính nét khung: polyline kín trùng một hình chữ nhật khung, hoặc LINE nằm trên cạnh của nó."""
+    t = e.dxftype()
+    if t == "LWPOLYLINE":
+        r = _rect(list(e.get_points("xy")))
+        return bool(r) and any(all(abs(a - b) <= tol for a, b in zip(r, q)) for q in rects)
+    if t == "LINE":
+        (x1, y1), (x2, y2) = (e.dxf.start.x, e.dxf.start.y), (e.dxf.end.x, e.dxf.end.y)
+        for x0, y0, xa, ya in rects:
+            for ex, ey, fx, fy in ((x0, y0, xa, y0), (x0, ya, xa, ya), (x0, y0, x0, ya), (xa, y0, xa, ya)):
+                if ex == fx and abs(x1 - ex) <= tol and abs(x2 - ex) <= tol and                         min(y1, y2) >= ey - tol and max(y1, y2) <= fy + tol:
+                    return True
+                if ey == fy and abs(y1 - ey) <= tol and abs(y2 - ey) <= tol and                         min(x1, x2) >= ex - tol and max(x1, x2) <= fx + tol:
+                    return True
+    return False
+
+
+def frame_fit(doc, tol=0.5, all_frames=False):
+    """Đối tượng model nằm ngoài khung trong (lề 20/5 × k) và đối tượng chồng lên khung tên.
+    Mặc định chỉ xét khung là block STV_KHUNG_A* (khung tên STV tách được). all_frames=True (W3, bản vẽ cũ): xét
+    cả khung polyline, 4 LINE rời, block thường – nét khung và block chứa khung bị loại khỏi phép kiểm; khung
+    trong lấy theo khung trong vẽ được, không có thì theo lề chuẩn; không xét chồng khung tên (không tách được).
+    Không có khung → None. Trả {khung: [...], ngoai: [...], de_khung_ten: [...]}."""
     from ezdxf import bbox
-    frames = [f for f in find_frames(doc) if f["nguon"].upper().startswith("BLOCK STV_KHUNG_A")]
+    frames = [f for f in find_frames(doc)
+              if all_frames or f["nguon"].upper().startswith("BLOCK STV_KHUNG_A")]
     if not frames:
         return None
     names = khung.data()["ten_block"]
     frame_names = {n.upper() for n in names["khung"].values()}
     title_names = {n.upper() for n in names["khung_ten"].values()}
+    frame_names |= {f["nguon"].split(" (")[0][6:].upper() for f in frames if f["nguon"].startswith("block ")}
     le = khung.data()["kho_giay"]["le"]
-    inner = []
+    inner, border = [], []
     for f in frames:
         g, k = f["giay"], f["k"]
-        inner.append(((g[0] + le["trai"] * k, g[1] + le["duoi"] * k, g[2] - le["phai"] * k, g[3] - le["tren"] * k), k))
+        r = f.get("khung") or (g[0] + le["trai"] * k, g[1] + le["duoi"] * k, g[2] - le["phai"] * k,
+                               g[3] - le["tren"] * k)
+        inner.append((r, k))
+        border += [tuple(g), tuple(r)]
+    tol_line = max(tol, 0.5) * max(f["k"] for f in frames)
     titles, others = [], []
     for e in doc.modelspace():
         nm = e.dxf.name.upper() if e.dxftype() == "INSERT" else ""
-        if nm in frame_names:
+        if nm in frame_names or (all_frames and _on_rect(e, border, tol_line)):
             continue
         try:
             b = bbox.extents([e], fast=True)
@@ -207,15 +232,16 @@ def frame_fit(doc, tol=0.5):
                       for f, (r, _) in zip(frames, inner)], "ngoai": out, "de_khung_ten": over}
 
 
-def check_frame_fit(doc, rep):
-    """Ghi hai mục kiểm trong_khung (lỗi) và de_khung_ten (cảnh báo) vào rep; không có khung STV thì bỏ qua."""
-    fit = frame_fit(doc)
+def check_frame_fit(doc, rep, all_frames=False, level="loi"):
+    """Ghi hai mục kiểm trong_khung (mặc định lỗi) và de_khung_ten (cảnh báo) vào rep; không có khung thì bỏ qua.
+    W3 gọi với all_frames=True, level="canh_bao": bản vẽ cũ có thể ghi chú ngoài lề có chủ ý."""
+    fit = frame_fit(doc, all_frames=all_frames)
     if fit is None:
         return None
     no, ov = fit["ngoai"], fit["de_khung_ten"]
     desc = ", ".join(f"{f['kho']} k={f['k']:g} khung trong {f['khung_trong']}" for f in fit["khung"])
     rep.check("trong_khung", not no, f"{len(no)} đối tượng ra ngoài khung trong ({desc}): {no[:5]}. Đổi tỷ lệ "
-              "(metadata.drawing_scale) hoặc dùng khổ giấy lớn hơn.")
+              "(metadata.drawing_scale) hoặc dùng khổ giấy lớn hơn.", level)
     rep.check("de_khung_ten", not ov, f"{len(ov)} đối tượng chồng lên khung tên: {ov[:5]}", "canh_bao")
     return fit
 
@@ -429,6 +455,7 @@ def audit(doc, name="ban_ve", group=None):
     tbs = find_title_blocks(doc, frames)
     rep.check("khung", bool(frames), f"{len(frames)} khung khổ A (k = {k:g})" if frames else
               "không tìm thấy khung khổ A0–A4 (polyline/block)", "can_duyet")
+    fit = check_frame_fit(doc, rep, all_frames=True, level="canh_bao") if frames else None
 
     # dọn được
     used_layers = set(per_layer) | {"0", "Defpoints"}
@@ -454,6 +481,7 @@ def audit(doc, name="ban_ve", group=None):
     rep.metrics.update({
         "ten": name, "so_doi_tuong": n_ent, "ty_le_k": k, "kho": paper, "nhom_net": grp,
         "khung": [{kk: v for kk, v in fr.items()} for fr in frames], "khung_ten": tbs,
+        "ngoai_khung": fit["ngoai"][:50] if fit else [],
         "layer": rows, "kieu_chu": {s: font_rows.get(s) for s in styles_used},
         "dimstyle_dung": dict(dimstyles_used), "doi_tuong_theo_loai": dict(sum(types_layer.values(), Counter())),
         "don_duoc": {"layer": unused_layers, "kieu_chu": unused_styles, "dimstyle": unused_dims,

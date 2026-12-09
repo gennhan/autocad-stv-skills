@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 1.1.3 – 10/12/2026 (lô H: áp dụng ý tưởng của skill gốc và mở rộng ý tưởng có sẵn)
+- **Nguồn không đổi tự động**: `Report` tính lại sha256 đầu vào khi ghi báo cáo/in tóm tắt, thêm mục `nguon_khong_doi` (lỗi khi đầu vào bị sửa hoặc mất). Trước đây chỉ kiểm tay bằng sha256 trước/sau mỗi đợt thử.
+- **Ghi đổi profile** (ý tưởng skill gốc): manifest so với manifest lần dựng trước cùng đích (kể cả tên có hậu tố thời gian); ghi `doi_profile`, hạ profile thì trạng thái tổng ít nhất `pass_with_warnings`.
+- **W3 kiểm hình trong khung** với mọi loại khung (block STV, block thường, polyline, 4 LINE rời): `tcvn_audit.frame_fit(all_frames=True)` loại nét khung và block chứa khung; mức cảnh báo; `metrics.ngoai_khung`. `tcvn_fix` kiểm lại sau sửa.
+- **`requirements.txt`** (bản tối thiểu = bản đã chạy đủ test) và **`scripts/kiem_moi_truong.py`** (chỉ đọc): Python, thư viện, `standards/`, file data, config máy, font `ariali.ttf`, AutoCAD trong config (ProgID trong registry, acad.exe), STVPlot. Cài đặt trong SKILL.md/README/hướng dẫn đổi sang `pip install -r requirements.txt`.
+- **Duyệt theo độ tin cậy**: `validate_spec` liệt kê entity `confidence` < 0,6 (`tin_cay_thap`, cảnh báo) và evidence `inferred`/`unreadable` (`can_xem_suy_doan`, thông tin) trong `metrics.can_xem`; `draw_spec --danh-dau-suy-doan` vẽ bản sao của chúng lên layer `Gia dinh` (đỏ, không in).
+- **Sửa lỗi**: `validate` gán đè `metrics` ở cuối nên mất `chuyen_doi_v2`, `params` (tồn tại ghi ở lô F).
+- 183 test offline (thêm `tests/test_lo_h.py`).
+
 ## 1.1.2 – 10/12/2026 (lô G: sửa điểm yếu tìm ra khi so với skill gốc)
 - **W2 tự do dò đường tròn mặc định** (`--khong-duong-tron` để tắt; `--duong-tron` cũ vẫn nhận). Ứng viên HoughCircles chỉ được nhận khi bán kính ≥ 3,5 lần bề rộng nét, ≥ 90 % chu vi có mực trên vành, và không vừa dày mực bên trong vừa có mực quanh ngoài – loại nét chữ 0, 6, 8, o, Q, Đ; vòng đồng tâm, đường tâm cắt qua vẫn giữ. Số bị loại: `vector_hoa.duong_tron_loai`. Ảnh toàn chữ: 0 đường tròn giả (trước 25); scan mẫu: còn đúng lỗ Ø20.
 - **Nét 1 px không khử răng cưa** (AutoCAD chụp màn hình): `ink_mask` lấy lại pixel vượt ngưỡng trên ảnh gốc thuộc mảng liền ≥ 12 px (đoạn chéo không còn bị làm mờ mất); khúc mảnh ngắn giữa hai vòng tròn thành đoạn thẳng và nối với đoạn cùng phương. Ảnh 5 vòng tròn nét 1 px: đúng 5 đường tròn + 7 đoạn.

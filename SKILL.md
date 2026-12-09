@@ -65,7 +65,7 @@ scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bản
 - Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
 
 ## Cài đặt môi trường (một lần)
-- `py -3.14 -m pip install --user pywin32 ezdxf opencv-python-headless pillow pytest pymupdf`.
+- `py -3.14 -m pip install --user -r requirements.txt`; kiểm máy: `scripts/kiem_moi_truong.py` (Python, thư viện, standards/, font, AutoCAD trong config).
 - Chép `config/site.example.json` → `config/site.local.json`, sửa phiên bản/ProgID AutoCAD nếu khác.
 - Kiểm offline: `py -3.14 -X utf8 -m pytest -q tests`.
 

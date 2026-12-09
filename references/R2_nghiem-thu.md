@@ -65,3 +65,9 @@ Thứ tự ưu tiên: fail > blocked > needs_review > pass_with_warnings > pass.
 **`inspect_dwg.py` thêm:** `--spec` (lấy đơn vị, `required_layers`, `forbidden_entity_types`, profile geometry-only), `--don-vi`, `--layer-bat-buoc`, `--chi-hinh-hoc` (mức lỗi); số entity mỗi layout; đối tượng nằm xa vùng chính; chữ có ký tự thay thế (`??`, U+FFFD); khối 3D kèm thể tích (cảnh báo); kiểu chữ TCVN phải nghiêng (`chu_nghieng`); có block khung STV_KHUNG_A* thì mọi đối tượng phải nằm trong khung trong (lề 20/5 × k) – `trong_khung` (**lỗi**), đối tượng chồng lên khung tên – `de_khung_ten` (cảnh báo). `draw_spec` kiểm cùng hai mục này ngay sau khi vẽ (cả backend dxf và com).
 
 **Manifest** (`report.manifest`): `*.manifest.json` liệt kê file kết quả (vai trò, sha256, byte), các báo cáo (trạng thái, lỗi, cần duyệt, cảnh báo), giả định, trạng thái tổng = trạng thái nặng nhất. Do `draw_spec`, `pdf_to_dwg`, `image_to_dwg`, `dwg_copy`, `dwg_to_spec` ghi.
+
+**Đổi profile** (1.1.3): manifest so với manifest lần dựng trước cùng đích (cùng tên, hoặc cùng tên gốc khác hậu tố thời gian). Profile khác thì ghi `doi_profile` {`truoc`, `sau`, `manifest_truoc`, `ha_profile`}. Hạ profile (strict-dimensioned/thiet-ke → hybrid → general → visual-trace/geometry-only) thì trạng thái tổng ít nhất `pass_with_warnings` kèm cảnh báo – ghi lý do trong báo cáo giao.
+
+**Nguồn không đổi** (1.1.3): mọi báo cáo lưu sha256 đầu vào lúc nhận; khi ghi báo cáo (hoặc in tóm tắt) tính lại và thêm mục `nguon_khong_doi` – đầu vào bị sửa hoặc mất là **lỗi**.
+
+**Duyệt theo độ tin cậy** (1.1.3): `validate_spec` liệt kê entity `confidence` < 0,6 (`tin_cay_thap`, cảnh báo) và evidence `inferred`/`unreadable` (`can_xem_suy_doan`, thông tin) trong `metrics.can_xem`; `draw_spec --danh-dau-suy-doan` vẽ bản sao của chúng lên layer `Gia dinh`.

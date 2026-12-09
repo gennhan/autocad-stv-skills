@@ -73,3 +73,4 @@ Gỡ bằng lệnh `STVPLOT-NOAUTOLOAD`. Chi tiết ở README của STVPlot.
 | `--font simhei.ttf` | Font thay Arial nghiêng cho kiểu chữ TCVN (chữ CJK…), có cảnh báo |
 | `--ghi-de` | Cho ghi đè; mặc định đích đã có thì ghi sang tên mới có hậu tố thời gian |
 | `--khong-xem-truoc` | Không ghi `<out>.xem_truoc.png` |
+| `--danh-dau-suy-doan` | Chép entity `confidence` < 0,6 hoặc evidence `inferred`/`unreadable` sang layer `Gia dinh` (đỏ, không in) đè lên bản gốc để duyệt trong AutoCAD; bản gốc giữ layer. Xóa layer `Gia dinh` sau khi duyệt |

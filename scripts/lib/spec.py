@@ -2,6 +2,7 @@
 """Spec stv.dwg/1.0: đọc, gán giá trị mặc định, kiểm trước khi vẽ (references/R1_spec-stv-dwg.md).
 
 Mọi luồng (PDF, ảnh, thiết kế) đều sinh spec này rồi vẽ bằng draw_spec.py."""
+import copy
 import json
 import math
 from collections import Counter
@@ -366,6 +367,46 @@ def _overlap(p, q, tol):
     return _inside(cq, p) or _inside(cp, q)
 
 
+LOW_CONFIDENCE = 0.6
+MARK_LAYER = "Gia dinh"                                # layer TCVN cho nét suy đoán chờ duyệt (không in)
+_NO_MARK = {"insert", "table", "parts_list", "solid3d"}
+
+
+def _needs_review(e):
+    c = e.get("confidence")
+    low = c is not None and finite(c) and float(c) < LOW_CONFIDENCE
+    return low, e.get("evidence_level") in ("inferred", "unreadable")
+
+
+def review_list(spec):
+    """Id entity cần người xem: confidence < 0,6 (tin_cay_thap) và evidence inferred/unreadable (suy_doan)."""
+    out = {"tin_cay_thap": [], "suy_doan": []}
+    for i, e in enumerate(spec.get("entities", [])):
+        low, inf = _needs_review(e)
+        tag = e.get("id") or f"#{i}"
+        if low:
+            out["tin_cay_thap"].append(tag)
+        if inf:
+            out["suy_doan"].append(tag)
+    return out
+
+
+def marked_copies(spec):
+    """Bản sao các entity cần xem (tin cậy thấp hoặc suy đoán) trên layer Gia dinh: đè lên bản gốc bằng màu layer
+    (đỏ, không in) để thấy ngay trong AutoCAD. Bản gốc giữ nguyên layer. Bỏ block, bảng, khối 3D."""
+    out = []
+    for i, e in enumerate(spec.get("entities", [])):
+        if e.get("type") in _NO_MARK or not any(_needs_review(e)):
+            continue
+        c = copy.deepcopy(e)
+        c["id"] = f"{e.get('id') or '#' + str(i)}~gd"
+        c["layer"] = MARK_LAYER
+        for k in ("color", "linetype", "lineweight"):
+            c.pop(k, None)
+        out.append(c)
+    return out
+
+
 def validate(spec, profile=None, spec_path=None):
     """Kiểm spec trước khi mở AutoCAD. Trả Report."""
     meta = spec.get("metadata", {})
@@ -519,6 +560,16 @@ def validate(spec, profile=None, spec_path=None):
         if ev == "inferred" and profile == "strict-dimensioned":
             rep.check(f"suy_doan:{tag}", False, "giá trị suy đoán trong profile strict-dimensioned", "can_duyet")
 
+    review = review_list(spec)
+    if review["tin_cay_thap"]:
+        rep.check("tin_cay_thap", False, f"{len(review['tin_cay_thap'])} entity confidence < {LOW_CONFIDENCE}: "
+                  f"{review['tin_cay_thap'][:20]} – xem lại (draw_spec --danh-dau-suy-doan để thấy trong AutoCAD)",
+                  "canh_bao")
+    if review["suy_doan"]:
+        rep.check("can_xem_suy_doan", False, f"{len(review['suy_doan'])} entity evidence inferred/unreadable: "
+                  f"{review['suy_doan'][:20]}", "thong_tin")
+    rep.metrics["can_xem"] = review
+
     for c in spec.get("calibration", []):
         tag = c.get("id", "?")
         sp, cp = c.get("source_points", []), c.get("cad_points", [])
@@ -555,8 +606,8 @@ def validate(spec, profile=None, spec_path=None):
     for name in required:
         rep.check(f"layer_bat_buoc:{name}", name in used, "không có entity nào trên layer này")
 
-    rep.metrics = {"so_entity": len(entities), "theo_loai": dict(counts),
-                   "theo_bang_chung": dict(Counter(e.get("evidence_level", "khong_ghi") for e in entities))}
+    rep.metrics.update({"so_entity": len(entities), "theo_loai": dict(counts),    # giữ chuyen_doi_v2, params, can_xem
+                        "theo_bang_chung": dict(Counter(e.get("evidence_level", "khong_ghi") for e in entities))})
     return rep
 
 

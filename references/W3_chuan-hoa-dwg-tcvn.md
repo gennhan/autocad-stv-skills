@@ -34,6 +34,7 @@ scripts/tcvn_fix.py   --in ban_ve.dwg --out ban_ve_tcvn.dwg [--anh-xa map.json] 
 | `kt_ghi_de` | Kích thước ghi đè chữ mà không gạch dưới (C10 C6) | cần duyệt |
 | `net_dai_0`, `net_trung` | Nét dài 0; đoạn thẳng trùng hoàn toàn (cùng layer) | cảnh báo |
 | `khung` | Tìm khung khổ A0–A4 theo ba cách: block `STV_KHUNG_A*`; hình chữ nhật polyline (cả trong block); hoặc 4 đoạn LINE rời. Nhận cả trường hợp chỉ có khung trong, lề 20/5. Mỗi hình chữ nhật chọn khổ khớp nhất | cần duyệt nếu không thấy |
+| `trong_khung` | Có khung (mọi loại trên) thì đối tượng phải nằm trong khung trong vẽ được, không có thì theo lề chuẩn 20/5 × k. Nét khung và block chứa khung không tính. Danh sách ở `metrics.ngoai_khung` | cảnh báo (bản vẽ cũ có thể ghi chú ngoài lề có chủ ý); `tcvn_fix` kiểm lại sau sửa |
 | `don_dep` | Layer, kiểu chữ, dimstyle, block không dùng | thông tin |
 | `c10:*` | A1, A2, A3, A5, A6, C5, C6, D7 (bảng dưới) | theo mục |
 

@@ -2,7 +2,8 @@
 
 ## pengxiaoan/autocad-dwg-redraw-skill
 https://github.com/pengxiaoan/autocad-dwg-redraw-skill (commit `ed182ec`). Repo này **không có file giấy phép**, nên AutoCAD STV Skills **không sao chép mã** từ đó. Mã được viết lại theo kiến trúc riêng. Chỉ tham khảo các ý tưởng sau:
-- mô hình mức bằng chứng `known / scaled / inferred / unreadable` và trường `source_refs`, `confidence`;
+- mô hình mức bằng chứng `known / scaled / inferred / unreadable` và trường `source_refs`, `confidence` (1.1.3: dùng `confidence` để liệt kê mục cần duyệt);
+- (1.1.3) "không hạ profile mà không ghi lại" → `doi_profile` trong manifest; ghi chú phiên bản Python tối thiểu → `requirements.txt`, `kiem_moi_truong.py`;
 - các profile nghiệm thu, trạng thái `pass … fail`, cấu trúc report JSON;
 - cấu trúc spec image-redraw v2 (views, calibration, constraints sum/difference/equality);
 - ghi chú ổn định AutoCAD COM (trang Start, `Documents.Open` trả proxy, lỗi "call was rejected by callee").

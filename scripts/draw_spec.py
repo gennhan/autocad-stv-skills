@@ -782,11 +782,12 @@ def expand_parts_list(e, meta, scale):
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None,
         session=None, preview=False, geometry_only=False, omit=(), space="model", template=None, font=None,
-        params=None):
+        params=None, mark_review=False):
     """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD).
     preview: ghi thêm ảnh xem trước <out>.xem_truoc.png (khổ theo khung).
     geometry_only / omit: bỏ chữ-kích thước-ghi chú / bỏ các loại entity chỉ định (ghi vào báo cáo).
-    space: 'model' | 'paper'. template: .dxf (backend dxf) hoặc .dwt/.dwg (backend com). font: thay font kiểu TCVN."""
+    space: 'model' | 'paper'. template: .dxf (backend dxf) hoặc .dwt/.dwg (backend com). font: thay font kiểu TCVN.
+    mark_review: chép entity tin cậy thấp/suy đoán sang layer Gia dinh (đỏ, không in) để duyệt trong AutoCAD."""
     spec = specmod.load(spec_path, params)
     dropped = Counter()
     if geometry_only or omit:
@@ -814,6 +815,11 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
         return rep
     if not out:
         raise SystemExit("Cần --out khi không dùng --dry-run")
+    if mark_review:
+        marks = specmod.marked_copies(spec)
+        spec["entities"] = spec["entities"] + marks
+        rep.check("danh_dau_suy_doan", True, f"{len(marks)} entity tin cậy thấp/suy đoán được chép sang layer "
+                  f"{specmod.MARK_LAYER} (đỏ, không in) – xóa layer này sau khi duyệt", "thong_tin")
     out = Path(out)
     units = meta.get("units", "mm")
     extra = spec.get("layers", [])
@@ -911,6 +917,8 @@ def main(argv=None):
     ap.add_argument("--template", help=".dxf (backend dxf) hoặc .dwt/.dwg (backend com)")
     ap.add_argument("--font", help="Font thay Arial nghiêng cho kiểu chữ TCVN (file .ttf hoặc tên typeface)")
     ap.add_argument("--ghi-de", action="store_true", help="Cho ghi đè file đích đã có")
+    ap.add_argument("--danh-dau-suy-doan", action="store_true",
+                    help="Chép entity confidence < 0,6 hoặc evidence inferred/unreadable sang layer Gia dinh (không in)")
     ap.add_argument("--param", action="append", default=[], metavar="TEN=GIA_TRI",
                     help="Đổi tham số trong khối params (lặp lại được), vd --param L=200")
     a = ap.parse_args(argv)
@@ -928,7 +936,7 @@ def main(argv=None):
     rep = run(a.spec, a.out, a.backend, a.nhom_net, a.dry_run, a.attach, a.version, a.report,
               preview=not a.khong_xem_truoc, geometry_only=a.chi_hinh_hoc,
               omit=[t.strip() for t in a.bo.split(",") if t.strip()], space=a.khong_gian, template=a.template,
-              font=a.font, params=params or None)
+              font=a.font, params=params or None, mark_review=a.danh_dau_suy_doan)
     if a.out and not a.dry_run and rep.status not in ("fail", "blocked"):
         from lib.report import manifest
         o = Path(a.out)

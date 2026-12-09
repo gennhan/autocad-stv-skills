@@ -19,7 +19,8 @@ Phiên bản: xem `VERSION`. **Người dùng đọc [HUONG-DAN-SU-DUNG.md](HUON
 ## Cài đặt
 ```bash
 git clone --recurse-submodules <repo> AutoCAD-STV-Skills
-py -3.14 -m pip install --user pywin32 ezdxf opencv-python-headless pillow pytest pymupdf
+py -3.14 -m pip install --user -r requirements.txt
+py -3.14 -X utf8 scripts/kiem_moi_truong.py
 py -3.14 -X utf8 -m pytest -q tests
 ```
 Chép `config/site.example.json` thành `config/site.local.json` và sửa cho đúng máy. Nơi đặt skill cho từng nền tảng (Claude Code, Antigravity, ứng dụng Claude, Codex): HUONG-DAN-SU-DUNG.md §2. Codex đọc thêm `agents/openai.yaml`.

@@ -32,8 +32,9 @@ Trị số tiêu chuẩn (nét, chữ, kích thước, khung tên) lấy từ **
    Đã có sẵn bản sao mà thiếu `standards/` thì chạy `git submodule update --init`.
 2. Cài thư viện Python:
    ```bash
-   py -3.14 -m pip install --user pywin32 ezdxf opencv-python-headless pillow pytest pymupdf
+   py -3.14 -m pip install --user -r requirements.txt
    ```
+   Kiểm máy (chỉ đọc, không mở AutoCAD): `py -3.14 -X utf8 scripts/kiem_moi_truong.py` – báo phiên bản Python, thư viện thiếu hoặc cũ, submodule `standards/`, font `ariali.ttf`, AutoCAD trong config (ProgID, acad.exe), STVPlot. Lỗi là phần lõi không chạy được; cảnh báo là một luồng không chạy được (thiếu AutoCAD thì vẫn dùng được phần DXF).
 3. Chép `config/site.example.json` thành `config/site.local.json` và sửa cho đúng máy:
    - `autocad.phien_ban_mac_dinh`, `progid`, `acad_exe`;
    - `khung.thu_muc_mau`: thư mục các file `Mau A0.dwg` … `Mau A4.dwg`;

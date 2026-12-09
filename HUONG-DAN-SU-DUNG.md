@@ -130,6 +130,7 @@ Lỗi COM chi tiết: `references/R3_ket-noi-autocad.md`.
 ## 8. Kiểm thử và eval
 - `tests/`: test offline, gồm đường chuẩn của các tình huống eval (`test_eval_duong_chuan.py`).
 - `evals/kich_hoat.json`: 26 câu nên hoặc không nên gọi skill. Chạy bằng script `run_eval.py` của skill-creator trên máy có Claude Code CLI.
+- `evals/chon_luong.json`: 19 câu giao việc kèm luồng (W1–W6, khung, nghiệm thu, bảng kê) và script phải gọi đầu tiên – kiểm agent chọn đúng luồng sau khi skill đã được gọi. Chấm tay hoặc bằng grader: đúng khi lệnh đầu tiên agent chạy nằm trong `script`.
 - `evals/<tình huống>/`: 9 tình huống (W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template) theo định dạng `claude plugin eval`:
   ```bash
   claude plugin eval . --allow-tools Write,Edit,Bash --scaffold

@@ -66,17 +66,24 @@ def run(src, cad, out_dir, anchors=None, page=1, dpi=200, thr_mm=(0.25, 0.5, 1.0
     rep.metrics = m
     if "cad_den_nguon" in m:
         key = "p95_mm" if px_mm else "p95_px"
-        lim = p95_max_mm if px_mm else 5.0
+        lim = compare.limit_mm(p95_max_mm, px_mm) if px_mm else 5.0
         p95 = m["cad_den_nguon"][key]
-        rep.check("lech_net_p95", p95 <= lim, f"95 % nét CAD cách mực nguồn ≤ {p95} {key[4:]} (ngưỡng {lim})",
-                  "can_duyet")
+        note = f", nâng từ {p95_max_mm} vì 1 px nguồn = {1 / px_mm:.3f} mm" if px_mm and lim > p95_max_mm else ""
+        rep.check("lech_net_p95", p95 <= lim + 1e-9,
+                  f"95 % nét CAD cách mực nguồn ≤ {p95} {key[4:]} (ngưỡng {round(lim, 4)}{note})", "can_duyet")
     else:
         rep.check("co_net_cad", False, "không có nét CAD trong vùng đăng ký", "loi")
     if "do_phu_nguon" in m:
         name = list(m["do_phu_nguon"])[len(m["do_phu_nguon"]) // 2]
         cov = m["do_phu_nguon"][name]
-        rep.check("do_phu_nguon", cov >= cover_min, f"{cov * 100:.1f} % mực nguồn có nét CAD trong {name} "
+        raised = name in m.get("nguong_nang", {}).get("nguong", [])
+        within = f"{name} (nâng lên 1 px = {m['nguong_nang']['san_mm']} mm)" if raised else name
+        rep.check("do_phu_nguon", cov >= cover_min, f"{cov * 100:.1f} % mực nguồn có nét CAD trong {within} "
                   f"(ngưỡng {cover_min * 100:.0f} %; chữ chưa dựng và nhiễu ảnh làm giảm số này)", "can_duyet")
+    if "nguong_nang" in m:
+        rep.check("nguong_duoi_1px", False, f"ảnh nguồn thô: ngưỡng {', '.join(m['nguong_nang']['nguong'])} "
+                  f"< 1 px nguồn, đã nâng lên {m['nguong_nang']['san_mm']} mm – chồng hình không phân biệt "
+                  "được sai lệch nhỏ hơn mức này", "thong_tin")
     rep.assumptions.append("Chồng hình chỉ đánh giá hình dạng; không chứng minh kích thước, đơn vị, dung sai.")
     return _done(rep, report)
 

@@ -74,9 +74,19 @@ def register(src, cad, anchors, cad_to_px=None):
     return out, mask, infos
 
 
+MIN_PX = 1.0                     # sàn ngưỡng: hai nét cách nhau 1 px là trùng trong giới hạn lượng tử hóa ảnh
+
+
+def limit_mm(lim_mm, px_per_mm, min_px=MIN_PX):
+    """Ngưỡng mm hiệu dụng: không nhỏ hơn min_px pixel nguồn (ảnh thô thì 0,25 mm có thể < 1 px)."""
+    return max(lim_mm, min_px / px_per_mm) if px_per_mm else lim_mm
+
+
 def compare(src, cad_reg, mask, px_per_mm_src=None, thresholds_mm=(0.25, 0.5, 1.0), thresholds_px=(3, 5, 10),
-            out_dir=None, stem="so_sanh"):
-    """Đo mực hai chiều trong vùng hợp lệ. Trả metrics (+ đường dẫn ảnh khi có out_dir)."""
+            out_dir=None, stem="so_sanh", min_px=MIN_PX):
+    """Đo mực hai chiều trong vùng hợp lệ. Trả metrics (+ đường dẫn ảnh khi có out_dir).
+    Ngưỡng mm đổi ra px nguồn nhỏ hơn min_px được nâng lên min_px (ghi ở `nguong_nang`): dưới 1 px mọi ngưỡng
+    cho cùng một số và một nét vẽ đúng vẫn bị coi là lệch."""
     from pathlib import Path
     si = binarize(src)
     ci = binarize(cad_reg)
@@ -87,8 +97,12 @@ def compare(src, cad_reg, mask, px_per_mm_src=None, thresholds_mm=(0.25, 0.5, 1.
     cpx, spx = ci > 0, si > 0
     m = {"so_px_muc_nguon": int(spx.sum()), "so_px_net_cad": int(cpx.sum())}
     if px_per_mm_src:
-        thr = [(f"{t:g}mm", t * px_per_mm_src) for t in thresholds_mm]
+        thr = [(f"{t:g}mm", max(t * px_per_mm_src, min_px)) for t in thresholds_mm]
         m["px_tren_mm"] = round(px_per_mm_src, 4)
+        raised = [f"{t:g}mm" for t in thresholds_mm if t * px_per_mm_src < min_px]
+        if raised:
+            m["nguong_nang"] = {"nguong": raised, "san_px": min_px, "san_mm": round(min_px / px_per_mm_src, 4),
+                                "ly_do": f"1 px nguồn = {1 / px_per_mm_src:.3f} mm giấy, lớn hơn các ngưỡng này"}
     else:
         thr = [(f"{t:g}px", float(t)) for t in thresholds_px]
     if cpx.any():

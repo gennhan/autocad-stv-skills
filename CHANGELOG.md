@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 1.1.2 – 10/12/2026 (lô G: sửa điểm yếu tìm ra khi so với skill gốc)
+- **W2 tự do dò đường tròn mặc định** (`--khong-duong-tron` để tắt; `--duong-tron` cũ vẫn nhận). Ứng viên HoughCircles chỉ được nhận khi bán kính ≥ 3,5 lần bề rộng nét, ≥ 90 % chu vi có mực trên vành, và không vừa dày mực bên trong vừa có mực quanh ngoài – loại nét chữ 0, 6, 8, o, Q, Đ; vòng đồng tâm, đường tâm cắt qua vẫn giữ. Số bị loại: `vector_hoa.duong_tron_loai`. Ảnh toàn chữ: 0 đường tròn giả (trước 25); scan mẫu: còn đúng lỗ Ø20.
+- **Nét 1 px không khử răng cưa** (AutoCAD chụp màn hình): `ink_mask` lấy lại pixel vượt ngưỡng trên ảnh gốc thuộc mảng liền ≥ 12 px (đoạn chéo không còn bị làm mờ mất); khúc mảnh ngắn giữa hai vòng tròn thành đoạn thẳng và nối với đoạn cùng phương. Ảnh 5 vòng tròn nét 1 px: đúng 5 đường tròn + 7 đoạn.
+- **Chồng hình: sàn 1 px nguồn** cho ngưỡng mm (`image/compare.limit_mm`, `nguong_nang`, mục thông tin `nguong_duoi_1px`), áp cho `so_chong_hinh` và `pdf_to_dwg --che-do tho`. Ảnh màn hình 1 px = 0,69 mm giấy: hết `needs_review` oan; lệch thật vẫn bị bắt.
+- **Sửa lỗi**: đồ nét tự do unitless (không `--mm-px`) báo `fail` vì kiểm spec đòi cặp điểm cho hiệu chuẩn `visual-only`; nay `visual-only` chỉ cần hệ số như `sheet-scale`.
+- `evals/chon_luong.json`: 19 câu giao việc kèm luồng và script phải gọi đầu tiên.
+- Mã nguồn biên dịch được bằng Python 3.13 (chưa chạy test trên 3.13).
+- 177 test offline (thêm `tests/test_lo_g.py`).
+
 ## 1.1.1 – 10/12/2026 (lô F: sửa 9 điểm yếu tìm ra khi thử mục 7)
 - **`dwg_copy` chép nguyên file** (mặc định): DWG → DWG sao nguyên byte (sha256 trùng), DXF → DWG qua AutoCAD SaveAs từ bản sao tạm. Giữ cả định nghĩa không dùng – bản 1.1.0 chép `Template\Mau A3.dwg` mất 660/662 block (có `Khung ten BK`, `Khung A4 Dung`), 41 layer, 38 kiểu chữ, 14 dimstyle mà vẫn `pass`. Cách cũ (CopyObjects, như PURGE) thành `--chi-dang-dung`.
 - **`dwg_compare` chế độ `chep`** so đủ bảng định nghĩa (block, layer, kiểu chữ, dimstyle, linetype – hồ sơ thêm `linetype`): thiếu cái nào là lỗi. Chế độ mới `chep_dang_dung`: thiếu định nghĩa không dùng chỉ ghi thông tin. Báo cáo có `metrics.dinh_nghia`, tỉ lệ kích thước file.

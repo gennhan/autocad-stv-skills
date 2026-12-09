@@ -154,7 +154,9 @@ def run_tho(pdf, page, out, fills=False, backend="dxf", version=None, report_pat
     rep.metrics["chong_hinh"] = m
     if "cad_den_nguon" in m:
         p95 = m["cad_den_nguon"]["p95_mm"]
-        rep.check("chong_hinh:lech_p95", p95 <= 0.5, f"95 % nét dựng cách nét PDF ≤ {p95} mm (ngưỡng 0,5)", "can_duyet")
+        lim = compare.limit_mm(0.5, 1 / mm_px)
+        rep.check("chong_hinh:lech_p95", p95 <= lim + 1e-9, f"95 % nét dựng cách nét PDF ≤ {p95} mm "
+                  f"(ngưỡng {round(lim, 4)})", "can_duyet")
         cov = m["do_phu_nguon"]["0.5mm"]
         rep.check("chong_hinh:do_phu", cov >= 0.9, f"{cov * 100:.1f} % mực PDF có nét dựng trong 0,5 mm (chữ không "
                   "tính vào nét)", "canh_bao")

@@ -36,7 +36,7 @@ references/           R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh x�
 scripts/              lệnh chính · lib/ · pdf/ (W1) · image/ (W2, chồng hình)
 samples/              spec, PDF, DXF mẫu tổng hợp (không lấy bản vẽ khách hàng)
 tests/                pytest offline (kể cả đường chuẩn của eval)
-evals/                kich_hoat.json + 9 tình huống theo định dạng `claude plugin eval`
+evals/                kich_hoat.json, chon_luong.json + 9 tình huống theo định dạng `claude plugin eval`
 ```
 
 Yêu cầu: Windows, AutoCAD (đã thử 2027), Python 3.14. Phần chạy không cần AutoCAD: kiểm spec, ghi DXF, xem trước, chồng hình, sinh AutoLISP, test. Nguồn tham khảo, bảng kế thừa chức năng và giấy phép thư viện: `NOTICE.md`.

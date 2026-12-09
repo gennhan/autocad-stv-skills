@@ -94,7 +94,7 @@ Ví dụ: `{"id": "buoc-lo", "type": "sum", "terms": [30, 60, 30], "expected": "
 
 ## Views và hiệu chuẩn (luồng PDF/ảnh)
 - `views[]`: `{"id", "name", "source_roi": [trái, trên, phải, dưới], "cad_origin", "scale_group", "rotation_degrees"}`. Mỗi vùng có tỷ lệ riêng thì là một view riêng.
-- `calibration[]`: `{"id", "view_id", "method", "source_points", "cad_points", "value", "units", "evidence_level", "source_refs"}`. `method` gồm: `dimension-anchor`, `affine`, `homography`, `sheet-scale`, `vector-pdf`, `visual-only`. Với `vector-pdf` và `sheet-scale`, có thể chỉ cho `value` (hệ số tỷ lệ) mà không cần cặp điểm. Homography chỉ giúp chồng hình khớp; nó không chứng minh kích thước thật.
+- `calibration[]`: `{"id", "view_id", "method", "source_points", "cad_points", "value", "units", "evidence_level", "source_refs"}`. `method` gồm: `dimension-anchor`, `affine`, `homography`, `sheet-scale`, `vector-pdf`, `visual-only`. Với `vector-pdf`, `sheet-scale` và `visual-only`, có thể chỉ cho `value` (hệ số tỷ lệ) mà không cần cặp điểm. Homography chỉ giúp chồng hình khớp; nó không chứng minh kích thước thật.
 - Spec sinh từ PDF (W1) có thêm khối `source` (file, trang, khổ giấy, phép đổi tọa độ) và `metadata.title_block`. Xem `W1_pdf-vector-sang-dwg.md`.
 
 ## Mẫu

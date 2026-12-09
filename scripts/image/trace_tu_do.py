@@ -15,18 +15,24 @@ import cv2
 import numpy as np
 
 
-def ink_mask(img, polarity="auto", threshold=None):
+def ink_mask(img, polarity="auto", threshold=None, min_raw=12):
     """(mặt nạ mực 255, cực tính dùng). sang = nét sáng trên nền tối (ảnh chụp màn hình CAD)."""
     g = cv2.GaussianBlur(img, (3, 3), 0)
     if polarity == "auto":
         polarity = "sang" if float(np.median(g)) < 110 else "toi"
+    flag = cv2.THRESH_BINARY if polarity == "sang" else cv2.THRESH_BINARY_INV
     if threshold is None:
-        flag = cv2.THRESH_BINARY if polarity == "sang" else cv2.THRESH_BINARY_INV
-        _, m = cv2.threshold(g, 0, 255, flag + cv2.THRESH_OTSU)
+        t, m = cv2.threshold(g, 0, 255, flag + cv2.THRESH_OTSU)
     else:
-        m = np.where(g >= threshold, 255, 0) if polarity == "sang" else np.where(g < threshold, 255, 0)
-        m = m.astype(np.uint8)
-    return m, polarity
+        t = threshold - 1                # --nguong: sang = mức xám ≥ ngưỡng, toi = mức xám < ngưỡng
+        _, m = cv2.threshold(g, t, 255, flag)
+    # nét 1 px không khử răng cưa (AutoCAD chụp màn hình): làm mờ 3×3 làm đoạn chéo nhạt dưới ngưỡng → đứt.
+    # Lấy lại pixel ngưỡng trên ảnh gốc khi chúng thuộc một mảng liền ≥ min_raw px (chấm nhiễu nhỏ hơn bị bỏ).
+    _, raw = cv2.threshold(img, t, 255, flag)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(raw, connectivity=8)
+    keep = np.zeros(n, bool)
+    keep[1:] = st[1:, cv2.CC_STAT_AREA] >= min_raw
+    return cv2.bitwise_or(m, np.where(keep[lab], 255, 0).astype(np.uint8)), polarity
 
 
 def crop_box(mask, margin=4):
@@ -240,6 +246,38 @@ def _refit_circle(c, xs, ys, band):
     return float(ncx), float(ncy), float(nr)
 
 
+def _ring_hits(m, c, n, r0, r1):
+    """Với n hướng quanh tâm: hướng nào có mực trong khoảng bán kính [r0, r1]."""
+    cx, cy, _ = c
+    H, W = m.shape
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    hit = np.zeros(n, bool)
+    for rr in np.arange(r0, r1 + 1e-9, 0.5):
+        x = np.round(cx + rr * np.cos(a)).astype(int)
+        y = np.round(cy + rr * np.sin(a)).astype(int)
+        ok = (x >= 0) & (x < W) & (y >= 0) & (y < H)
+        hit[ok] |= m[y[ok], x[ok]] > 0
+    return hit
+
+
+def _is_ring(m, c, sw, min_r):
+    """Ứng viên HoughCircles có phải đường tròn vẽ thật không (thay vì nét chữ 0, 6, 8, Đ, nét cong của chữ):
+    - bán kính ≥ 3,5 lần bề rộng nét (chữ in nhỏ hơn nhiều so với nét của nó);
+    - ≥ 90 % hướng có mực đúng trên vành ±(nét/2 + 0,75 px);
+    - không vừa có mực dày đặc bên trong vừa có mực quanh ngoài (cụm chữ). Vòng đồng tâm, đường tâm cắt qua
+      chỉ làm một trong hai phía có mực nên vẫn giữ."""
+    r = c[2]
+    if r < max(min_r, 3.5 * sw):
+        return False
+    n = max(72, int(2 * math.pi * r / 1.5))
+    tol = sw / 2 + 0.75
+    if _ring_hits(m, c, n, r - tol, r + tol).mean() < 0.9:
+        return False
+    inner = _ring_hits(m, c, n, r * 0.25, r - sw - 2).mean() if r - sw - 2 > r * 0.25 else 0.0
+    outer = _ring_hits(m, c, n, r + sw + 2, r + sw + 2 + max(3.0, r * 0.3)).mean()
+    return not (inner >= 0.6 and outer >= 0.2)
+
+
 def _dist_seg(px, py, seg):
     x1, y1, x2, y2 = seg
     dx, dy = x2 - x1, y2 - y1
@@ -261,7 +299,7 @@ def _near_traced(pts, lines, circ, tol):
     return float(np.mean(best <= tol)) if len(px) else 1.0
 
 
-def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False, min_r=5, max_r=90,
+def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=True, min_r=5, max_r=90,
           contours=True, min_area=6.0, eps_ratio=0.003, max_vertices=180):
     """Trả {lines: [(x1,y1,x2,y2)], circles: [(cx,cy,r)], polylines: [[(x,y)…]], stats} theo pixel ảnh."""
     m = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
@@ -270,12 +308,14 @@ def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False
     t = int(max(3, 2 * math.ceil(sw / 2) + 3))             # xóa rộng hơn nét để không còn viền mực sót
     xs, ys = _ink_points(m)
     # đường tròn trước: xóa khỏi mặt nạ để Hough không bắt dây cung giả trên cung tròn
-    circ = []
+    circ, rejected = [], 0
     if circles:
         c = cv2.HoughCircles(cv2.GaussianBlur(m, (5, 5), 1.2), cv2.HOUGH_GRADIENT_ALT, 1.5, max(min_r * 2, 8),
                              param1=300, param2=0.75, minRadius=min_r, maxRadius=max_r)
         if c is not None:
-            circ = [_refit_circle(tuple(map(float, x)), xs, ys, band + 1.0) for x in c[0]]
+            cand = [_refit_circle(tuple(map(float, x)), xs, ys, band + 1.0) for x in c[0]]
+            circ = [x for x in cand if _is_ring(m, x, sw, min_r)]
+            rejected = len(cand) - len(circ)
     m_lines = m.copy()
     for cx, cy, r in circ:
         cv2.circle(m_lines, (int(round(cx)), int(round(cy))), int(round(r)), 0, t)
@@ -302,8 +342,10 @@ def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False
                 dropped += 1
                 continue
             (rcx, rcy), (rw, rh), _ = cv2.minAreaRect(c)
-            if min(rw, rh) <= sw + 2 and max(rw, rh) >= min_len / 2:
-                # mảnh mảnh và thẳng → một đoạn thẳng theo tâm nét
+            ap = cv2.approxPolyDP(c, eps_ratio * cv2.arcLength(c, True) + 0.8, True)
+            if min(rw, rh) <= sw + 2 and (max(rw, rh) >= min_len / 2 or len(ap) <= 2):
+                # mảnh mảnh và thẳng (cả khúc ngắn giữa hai vòng tròn, đầu nét xiên) → đoạn thẳng theo tâm nét,
+                # để _merge_fit nối với đoạn cùng phương
                 bx, by, bw, bh = cv2.boundingRect(c)
                 sub = rest[by:by + bh, bx:bx + bw]
                 sy, sx = np.nonzero(sub)
@@ -313,7 +355,6 @@ def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False
                 extra.append((float(cx + vx * tt.min()), float(cy + vy * tt.min()),
                               float(cx + vx * tt.max()), float(cy + vy * tt.max())))
                 continue
-            ap = cv2.approxPolyDP(c, eps_ratio * cv2.arcLength(c, True) + 0.8, True)
             if 2 <= len(ap) <= max_vertices:
                 polys.append([tuple(map(float, p[0])) for p in ap])
     if extra:
@@ -321,7 +362,7 @@ def trace(mask, min_len=22, max_gap=5, hough_thr=45, snap_deg=1.5, circles=False
     lines = _snap_junctions(lines, sw / 2 + 1.5)
     return {"lines": lines, "circles": circ, "polylines": polys,
             "stats": {"duong_thang": len(lines), "duong_tron": len(circ), "polyline": len(polys),
-                      "bo_manh_du": dropped, "be_rong_net_px": round(sw, 2)}}
+                      "bo_manh_du": dropped, "duong_tron_loai": rejected, "be_rong_net_px": round(sw, 2)}}
 
 
 def to_spec(tr, shape, box, mm_px=None, title="anh"):

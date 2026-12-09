@@ -46,7 +46,7 @@ scripts/so_chong_hinh.py --nguon anh.jpg --cad ra.dxf --out-dir ss [--neo neo.js
 scripts/kiem_anh.py --anh scan.jpg --profile strict-dimensioned --don-vi mm --neo neo.json
 scripts/image_to_dwg.py --anh scan.png --out ra.dxf --ty-le 1:2     # W2 lượt 1: nét + ảnh cắt vùng chữ
 scripts/image_to_dwg.py --anh scan.png --out ra.dxf --chu chu.json  # W2 lượt 2: thêm chữ agent đã đọc
-scripts/image_to_dwg.py --anh man_hinh.png --out ra.dxf --che-do tu-do [--mm-px 0.1]  # ảnh bất kỳ
+scripts/image_to_dwg.py --anh man_hinh.png --out ra.dxf --che-do tu-do [--mm-px 0.1]  # ảnh bất kỳ (dò cả đường tròn)
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dwg           # W1: PDF vector → DWG + chồng hình
 scripts/pdf_to_dwg.py --pdf so_do.pdf --page 1 --out ra.dxf --che-do tho [--vung-to]   # PDF bất kỳ
 scripts/tcvn_audit.py --in cu.dwg                                   # W3: rà soát (chỉ đọc) + hồ sơ .md

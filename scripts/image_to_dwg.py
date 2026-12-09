@@ -9,7 +9,7 @@ chu.json ({"T001": "Ø20", "T002": {"text": "1:2", "evidence": "known"}}) và ch
   py -3.14 -X utf8 scripts/image_to_dwg.py --anh scan.png --out outputs/scan.dxf [--kho A3] [--ty-le 1:2]
         [--chu chu.json] [--khung mau] [--trang 3 (PDF)] [--px-mm 10]
   py -3.14 -X utf8 scripts/image_to_dwg.py --anh chup_man_hinh.png --out ra.dxf --che-do tu-do [--mm-px 0.1]
-        [--cuc-tinh auto|sang|toi] [--duong-tron]      # ảnh bất kỳ, không cần khung (đồ nét, unitless)
+        [--cuc-tinh auto|sang|toi] [--khong-duong-tron]   # ảnh bất kỳ, không cần khung (đồ nét, unitless)
 Cửa kiểm đầu vào: --profile (strict-dimensioned cần --don-vi và --neo, thiếu thì blocked), --canh-ngan-min.
 Kích thước suy từ ảnh luôn là 'scaled' (theo khổ giấy chuẩn). Không khẳng định độ chính xác vật lý từ pixel."""
 import argparse
@@ -115,7 +115,7 @@ def run(src, out, kho=None, ty_le=None, texts=None, khung_mau=False, page=1, px_
     return rep
 
 
-def run_tu_do(src, out, page=1, mm_px=None, polarity="auto", circles=False, contours=True, report_path=None,
+def run_tu_do(src, out, page=1, mm_px=None, polarity="auto", circles=True, contours=True, report_path=None,
                backend="dxf", version=None, profile="visual-trace", units=None, anchors=None, min_edge=700,
                threshold=None):
     """Chế độ tự do: đồ nét ảnh bất kỳ (không khung, không khổ giấy). Tọa độ px × mm_px hoặc unitless."""
@@ -209,7 +209,9 @@ def main(argv=None):
     ap.add_argument("--cuc-tinh", choices=["auto", "toi", "sang"], default="auto",
                     help="tu-do: toi = nét tối nền sáng; sang = nét sáng nền tối (ảnh chụp màn hình CAD)")
     ap.add_argument("--nguong", type=int, help="tu-do: ngưỡng mức xám cố định (mặc định Otsu)")
-    ap.add_argument("--duong-tron", action="store_true", help="tu-do: dò đường tròn")
+    ap.add_argument("--khong-duong-tron", action="store_true",
+                    help="tu-do: không dò đường tròn (mặc định có dò; ứng viên là nét chữ bị loại)")
+    ap.add_argument("--duong-tron", action="store_true", help=argparse.SUPPRESS)   # cờ cũ, nay là mặc định
     ap.add_argument("--khong-contour", action="store_true", help="tu-do: không đồ đường viền tự do")
     ap.add_argument("--profile", default="visual-trace",
                     choices=["visual-trace", "general", "hybrid", "strict-dimensioned", "geometry-only"])
@@ -219,8 +221,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
     if a.che_do == "tu-do":
-        rep = run_tu_do(a.anh, a.out, a.trang, a.mm_px, a.cuc_tinh, a.duong_tron, not a.khong_contour, report,
-                        a.backend, a.version, a.profile, a.don_vi, a.neo, a.canh_ngan_min, a.nguong)
+        rep = run_tu_do(a.anh, a.out, a.trang, a.mm_px, a.cuc_tinh, not a.khong_duong_tron, not a.khong_contour,
+                        report, a.backend, a.version, a.profile, a.don_vi, a.neo, a.canh_ngan_min, a.nguong)
         print(rep.summary())
         print(json.dumps({k: rep.metrics.get(k) for k in ("cuc_tinh", "vung_cat_px", "vector_hoa")}, ensure_ascii=False))
         print("Báo cáo:", report)

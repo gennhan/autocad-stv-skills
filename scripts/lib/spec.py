@@ -522,8 +522,8 @@ def validate(spec, profile=None, spec_path=None):
     for c in spec.get("calibration", []):
         tag = c.get("id", "?")
         sp, cp = c.get("source_points", []), c.get("cad_points", [])
-        if c.get("method") in ("vector-pdf", "sheet-scale") and not sp and not cp:
-            # tỷ lệ tờ/khung tên: một hệ số, không cần cặp điểm
+        if c.get("method") in ("vector-pdf", "sheet-scale", "visual-only") and not sp and not cp:
+            # tỷ lệ tờ/khung tên hoặc đồ nét unitless (1 đơn vị = 1 px): một hệ số, không cần cặp điểm
             rep.check(f"hieu_chuan:{tag}", finite(c.get("value")) and float(c["value"]) > 0,
                       f"value = {c.get('value')!r} (hệ số tỷ lệ > 0)")
         else:

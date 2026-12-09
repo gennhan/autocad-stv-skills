@@ -1,0 +1,116 @@
+{
+ "schema_version": "2.0",
+ "metadata": {
+  "title": "spec cu",
+  "units": "mm",
+  "profile": "hybrid",
+  "text_style": "CN_TEXT"
+ },
+ "views": [
+  {
+   "id": "front"
+  }
+ ],
+ "layers": [
+  {
+   "name": "OBJECT",
+   "color": 7
+  }
+ ],
+ "entities": [
+  {
+   "id": "o",
+   "type": "rectangle",
+   "layer": "OBJECT",
+   "p1": [
+    0,
+    0
+   ],
+   "p2": [
+    100,
+    50
+   ],
+   "view_id": "front"
+  },
+  {
+   "id": "h",
+   "type": "circle",
+   "layer": "OBJECT",
+   "center": [
+    30,
+    25
+   ],
+   "radius": 6
+  },
+  {
+   "id": "d",
+   "type": "linear_dimension",
+   "layer": "DIM",
+   "p1": [
+    0,
+    0
+   ],
+   "p2": [
+    100,
+    0
+   ],
+   "dimline": [
+    50,
+    -12
+   ],
+   "text": "100"
+  },
+  {
+   "id": "ld",
+   "type": "leader",
+   "layer": "TEXT",
+   "points": [
+    [
+     30,
+     25
+    ],
+    [
+     60,
+     70
+    ]
+   ],
+   "text": "Lỗ Ø12"
+  },
+  {
+   "id": "t",
+   "type": "table",
+   "layer": "TABLE",
+   "origin": [
+    120,
+    0
+   ],
+   "col_widths": [
+    20,
+    30
+   ],
+   "row_heights": [
+    8,
+    8
+   ],
+   "cells": [
+    [
+     "A",
+     "B"
+    ],
+    [
+     "1",
+     "2"
+    ]
+   ]
+  }
+ ],
+ "validation": {
+  "required_layers": [
+   "OBJECT",
+   "DIM"
+  ],
+  "required_view_ids": [
+   "front"
+  ]
+ }
+}

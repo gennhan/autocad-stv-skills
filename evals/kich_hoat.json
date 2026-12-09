@@ -1,22 +1,106 @@
 [
-  {"query": "anh ơi em có file D:\\DuAn\\BomThuyLuc\\GiaDo.pdf xuất từ Inventor, giờ cần ra lại file dwg để sửa kích thước lỗ, nhớ giữ đúng layer nét đậm nét mảnh theo TCVN nhé", "should_trigger": true},
-  {"query": "Bản vẽ cũ của phòng kỹ thuật (BanVe_TrucChinh.dwg) dùng font .VnTime, mở bằng AutoCAD 2027 thì chữ lỗi hết. Chuyển chữ sang Unicode và sắp lại layer theo TCVN giúp tôi, đừng sửa file gốc.", "should_trigger": true},
-  {"query": "vẽ cho t bản vẽ tấm đế 200x120 dày 10, 4 lỗ phi 12 cách mép 15, khổ A4 tỷ lệ 1:1 có khung tên cơ quan, xuất ra dwg", "should_trigger": true},
-  {"query": "Tôi chụp bằng điện thoại bản vẽ giấy cũ của chi tiết bích nối (file bich_noi.jpg trong Downloads), từ năm 1998 không còn file gốc. Dựng lại thành bản vẽ CAD được không?", "should_trigger": true},
-  {"query": "Create an AutoCAD .dwt template for A3 sheets with our Vietnamese standard layers, a dimension style using comma as decimal separator and 30 degree arrowheads, and the company title block", "should_trigger": true},
-  {"query": "kiểm tra giúp file KhungXe_rev3.dwg có đúng tiêu chuẩn trình bày bản vẽ không: layer, kiểu chữ, dimstyle, khung tên. chỉ báo cáo thôi, đừng sửa gì", "should_trigger": true},
-  {"query": "Lập tờ bảng kê A4 cho cụm hộp số từ file bang_ke_hop_so.csv (cột vị trí, ký hiệu, tên gọi, số lượng, vật liệu, ghi chú), ra dwg theo mẫu khung bảng kê của cơ quan", "should_trigger": true},
-  {"query": "thư mục D:\\BV\\CumKhoa có khoảng 30 file dwg, mỗi file vài khung tên. in hết ra pdf theo khung, bookmark theo ký hiệu bản vẽ, A4 thì in A4 đừng phóng lên A3", "should_trigger": true},
-  {"query": "File Xe_chi_huy_trang12.pdf là bản quét (ảnh), không phải vector nên PDFIMPORT không ra nét. Cần vẽ lại sang dwg, các số kích thước thì đọc trên bản vẽ.", "should_trigger": true},
-  {"query": "bản vẽ lắp cụm khóa cần thêm bóng số vị trí 1 đến 8, ký hiệu nhám Ra 3,2 ở mặt lắp và khung dung sai độ song song 0,02 so với chuẩn A. vẽ thẳng vào file dwg giúp mình", "should_trigger": true},
-  {"query": "Dựng mô hình 3D trục bậc từ bản vẽ PDF đính kèm trong Inventor 2021, lưu thành file .ipt có đủ vát mép và rãnh then", "should_trigger": false},
-  {"query": "Tra giúp dung sai lắp ghép H7/k6 cho đường kính 40 và nên chọn nhám bề mặt bao nhiêu cho ổ lăn lắp trên trục này", "should_trigger": false},
-  {"query": "Gộp 3 file PDF bản vẽ (BV01.pdf, BV02.pdf, BV03.pdf) thành một file, đánh số trang ở góc dưới bên phải", "should_trigger": false},
-  {"query": "Viết cho tôi hàm Python dùng ezdxf để đọc một file DXF và in ra danh sách toàn bộ text kèm tọa độ, để tôi tích hợp vào tool nội bộ (không cần vẽ gì)", "should_trigger": false},
-  {"query": "Vẽ sơ đồ khối hệ thống điện xe (ắc quy, máy phát, tủ điện, đèn) bằng mermaid để chèn vào báo cáo Word", "should_trigger": false},
-  {"query": "Lập quy trình công nghệ gia công chi tiết bích nối theo bản vẽ đính kèm: thứ tự nguyên công, chọn máy, chọn dao, tính thời gian", "should_trigger": false},
-  {"query": "Xuất các bản vẽ SolidWorks .slddrw trong thư mục Assy_Pump sang PDF và DWG bằng SolidWorks API", "should_trigger": false},
-  {"query": "Đọc bảng kê vật tư trong file BangKe_HopSo.pdf và xuất sang Excel, mỗi dòng một vật tư có cột số lượng và vật liệu", "should_trigger": false},
-  {"query": "Trong Revit, tạo sheet mặt bằng tầng 2 với title block công ty và đánh số phòng tự động", "should_trigger": false},
-  {"query": "Thiết kế cặp bánh răng trụ răng thẳng m=3, z1=20, z2=40, truyền 5 kW ở 1450 v/ph, kiểm bền uốn và tiếp xúc theo AGMA", "should_trigger": false}
+ {
+  "query": "anh ơi em có file D:\\DuAn\\BomThuyLuc\\GiaDo.pdf xuất từ Inventor, giờ cần ra lại file dwg để sửa kích thước lỗ, nhớ giữ đúng layer nét đậm nét mảnh theo TCVN nhé",
+  "should_trigger": true
+ },
+ {
+  "query": "Bản vẽ cũ của phòng kỹ thuật (BanVe_TrucChinh.dwg) dùng font .VnTime, mở bằng AutoCAD 2027 thì chữ lỗi hết. Chuyển chữ sang Unicode và sắp lại layer theo TCVN giúp tôi, đừng sửa file gốc.",
+  "should_trigger": true
+ },
+ {
+  "query": "vẽ cho t bản vẽ tấm đế 200x120 dày 10, 4 lỗ phi 12 cách mép 15, khổ A4 tỷ lệ 1:1 có khung tên cơ quan, xuất ra dwg",
+  "should_trigger": true
+ },
+ {
+  "query": "Tôi chụp bằng điện thoại bản vẽ giấy cũ của chi tiết bích nối (file bich_noi.jpg trong Downloads), từ năm 1998 không còn file gốc. Dựng lại thành bản vẽ CAD được không?",
+  "should_trigger": true
+ },
+ {
+  "query": "Create an AutoCAD .dwt template for A3 sheets with our Vietnamese standard layers, a dimension style using comma as decimal separator and 30 degree arrowheads, and the company title block",
+  "should_trigger": true
+ },
+ {
+  "query": "kiểm tra giúp file KhungXe_rev3.dwg có đúng tiêu chuẩn trình bày bản vẽ không: layer, kiểu chữ, dimstyle, khung tên. chỉ báo cáo thôi, đừng sửa gì",
+  "should_trigger": true
+ },
+ {
+  "query": "Lập tờ bảng kê A4 cho cụm hộp số từ file bang_ke_hop_so.csv (cột vị trí, ký hiệu, tên gọi, số lượng, vật liệu, ghi chú), ra dwg theo mẫu khung bảng kê của cơ quan",
+  "should_trigger": true
+ },
+ {
+  "query": "thư mục D:\\BV\\CumKhoa có khoảng 30 file dwg, mỗi file vài khung tên. in hết ra pdf theo khung, bookmark theo ký hiệu bản vẽ, A4 thì in A4 đừng phóng lên A3",
+  "should_trigger": true
+ },
+ {
+  "query": "File Xe_chi_huy_trang12.pdf là bản quét (ảnh), không phải vector nên PDFIMPORT không ra nét. Cần vẽ lại sang dwg, các số kích thước thì đọc trên bản vẽ.",
+  "should_trigger": true
+ },
+ {
+  "query": "bản vẽ lắp cụm khóa cần thêm bóng số vị trí 1 đến 8, ký hiệu nhám Ra 3,2 ở mặt lắp và khung dung sai độ song song 0,02 so với chuẩn A. vẽ thẳng vào file dwg giúp mình",
+  "should_trigger": true
+ },
+ {
+  "query": "Dựng mô hình 3D trục bậc từ bản vẽ PDF đính kèm trong Inventor 2021, lưu thành file .ipt có đủ vát mép và rãnh then",
+  "should_trigger": false
+ },
+ {
+  "query": "Tra giúp dung sai lắp ghép H7/k6 cho đường kính 40 và nên chọn nhám bề mặt bao nhiêu cho ổ lăn lắp trên trục này",
+  "should_trigger": false
+ },
+ {
+  "query": "Gộp 3 file PDF bản vẽ (BV01.pdf, BV02.pdf, BV03.pdf) thành một file, đánh số trang ở góc dưới bên phải",
+  "should_trigger": false
+ },
+ {
+  "query": "Viết cho tôi hàm Python dùng ezdxf để đọc một file DXF và in ra danh sách toàn bộ text kèm tọa độ, để tôi tích hợp vào tool nội bộ (không cần vẽ gì)",
+  "should_trigger": false
+ },
+ {
+  "query": "Vẽ sơ đồ khối hệ thống điện xe (ắc quy, máy phát, tủ điện, đèn) bằng mermaid để chèn vào báo cáo Word",
+  "should_trigger": false
+ },
+ {
+  "query": "Lập quy trình công nghệ gia công chi tiết bích nối theo bản vẽ đính kèm: thứ tự nguyên công, chọn máy, chọn dao, tính thời gian",
+  "should_trigger": false
+ },
+ {
+  "query": "Xuất các bản vẽ SolidWorks .slddrw trong thư mục Assy_Pump sang PDF và DWG bằng SolidWorks API",
+  "should_trigger": false
+ },
+ {
+  "query": "Đọc bảng kê vật tư trong file BangKe_HopSo.pdf và xuất sang Excel, mỗi dòng một vật tư có cột số lượng và vật liệu",
+  "should_trigger": false
+ },
+ {
+  "query": "Trong Revit, tạo sheet mặt bằng tầng 2 với title block công ty và đánh số phòng tự động",
+  "should_trigger": false
+ },
+ {
+  "query": "Thiết kế cặp bánh răng trụ răng thẳng m=3, z1=20, z2=40, truyền 5 kW ở 1450 v/ph, kiểm bền uốn và tiếp xúc theo AGMA",
+  "should_trigger": false
+ },
+ {
+  "query": "File GiaDo_rev2.dwg cần chép nguyên sang file mới để gửi đối tác, giữ đủ các layout in, rồi kiểm xem bản sao có thiếu kích thước nào không",
+  "should_trigger": true
+ },
+ {
+  "query": "viết giúp file lisp vẽ tấm đế có tham số dài rộng, đổi số là vẽ lại được trong autocad, kèm luôn khối 3D đùn 8mm có lỗ",
+  "should_trigger": true
+ },
+ {
+  "query": "Đây là ảnh chụp màn hình bản vẽ AutoCAD nền đen của đồng nghiệp gửi qua Zalo, đồ lại giúp thành file dxf để tôi sửa",
+  "should_trigger": true
+ },
+ {
+  "query": "So bản DWG tôi vẽ lại với file scan gốc xem có chỗ nào lệch hình không, xuất ảnh chồng hình",
+  "should_trigger": true
+ },
+ {
+  "query": "Tạo mô hình 3D lắp ráp hộp giảm tốc trong SolidWorks có ràng buộc lắp và bản vẽ phân rã",
+  "should_trigger": false
+ },
+ {
+  "query": "Chuyển file DWG sang định dạng STEP để gửi xưởng gia công CNC",
+  "should_trigger": false
+ }
 ]

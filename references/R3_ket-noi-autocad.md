@@ -55,3 +55,11 @@ Cú pháp dùng được: `-PDFIMPORT⏎F⏎<đường dẫn pdf>⏎<số trang>
 - Server `%LOCALAPPDATA%\Nodal.AcadMcp\server\Nodal.AcadMcp.Server.exe`. Lệnh: `ping`, `tools`, `guide`, `call <tool> @args.json`. Mã thoát: 0 chạy được, 1 tool báo lỗi, 2 không tới được AutoCAD.
 - Người dùng phải gõ `NODALMCPSTART` trong phiên AutoCAD; cầu nối chạy được mã tùy ý nên không tự bật.
 - Server khuyến cáo không điều khiển AutoCAD qua COM ngoài tiến trình trên **phiên đang làm việc**. Vì vậy COM ở đây chỉ chạy trên phiên riêng.
+
+## GĐ7 (v1.1.0)
+- **Cố ý không kế thừa** từ repo tham khảo: `--restart-autocad` (chạy `taskkill /IM acad.exe /F`, tắt mọi AutoCAD, mất bản vẽ chưa lưu) và việc mặc định gắn `GetActiveObject` vào phiên người dùng. Thay bằng phiên riêng của `ComSession`.
+- `ComSession.open` chờ khi `Documents` còn là `<unknown>` ngay sau khởi động (lỗi `<unknown>.Item` lúc chuyển DXF → DWG).
+- `ComSession.new_document(use_default=False)`: tờ trống không dùng `template_dwt` (bản sao chính xác).
+- **Chạy AutoLISP qua COM** (`spec_to_lisp.py --chay`): thêm tạm thư mục `.lsp` vào `TRUSTEDPATHS` (tránh hộp thoại bảo mật chặn COM), gửi **một** `SendCommand` gồm `(load …)` và `(vl-catch-all-apply 'C:STV_VE)`, ghi lỗi vào `USERS1` để đọc lại bằng `GetVariable`, chờ `CMDACTIVE = 0`, rồi trả `TRUSTEDPATHS` như cũ.
+- `vlax-invoke … 'AddLeader` không nhận `nil` cho tham số chú thích ("Parameter not optional"): truyền đối tượng chú thích (khung dung sai).
+- Khối 3D: `AddRegion` (mảng đối tượng) → `AddExtrudedSolid` / `AddRevolvedSolid` → `Boolean(acUnion 0 | acIntersection 1 | acSubtraction 2)`; xóa biên dạng và region tạm.

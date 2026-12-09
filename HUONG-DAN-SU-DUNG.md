@@ -10,7 +10,11 @@ Mọi luồng đều tạo một **spec** (bản đặc tả JSON `stv.dwg/1.0`)
 | **W1** – PDF vector → DWG | `pdf_to_dwg.py` | Nét theo layer TCVN, chữ Unicode, kích thước DIMENSION thật, đọc khung tên, tự chồng hình |
 | **W2** – ảnh chụp/scan → DWG | `image_to_dwg.py` | Nét tự động; chữ do agent đọc từ ảnh cắt; kích thước chỉ là `scaled` |
 | **W3** – rà soát, sửa DWG cũ theo TCVN | `tcvn_audit.py`, `tcvn_fix.py` | Chữ TCVN3 → Unicode, layer, dimstyle, dọn dẹp; luôn ghi ra file mới |
-| **W4** – vẽ từ mô tả/spec | `draw_spec.py` | Hình học, kích thước, hatch, mleader, số vị trí, nhám, GD&T, khung tên mẫu |
+| **W4** – vẽ từ mô tả/spec | `draw_spec.py` | Hình học, kích thước, hatch, mleader, số vị trí, nhám, GD&T, bảng, block, khung tên mẫu |
+| **W5** – DWG có sẵn | `dwg_profile.py`, `dwg_copy.py`, `dwg_compare.py`, `dwg_to_spec.py` | Hồ sơ bản vẽ, bản sao chính xác mọi layout, so hai bản vẽ, trích thành spec để dựng lại |
+| **W6** – tham số, AutoLISP, 3D | `draw_spec.py --param`, `spec_to_lisp.py` | Đổi kích thước rồi vẽ lại; file .lsp tham số; khối 3D đùn/xoay có lỗ |
+| Xem trước, chồng hình | `xem_truoc.py`, `so_chong_hinh.py` | PNG/PDF khổ cố định; so bản vẽ với ảnh/PDF gốc bằng điểm neo |
+| Kiểm ảnh đầu vào | `kiem_anh.py` | Độ phân giải, độ nét, khung; chặn khi profile cần đơn vị/mốc mà thiếu |
 | Tờ bảng kê A4 | `tao_bang_ke.py` | Từ CSV/JSON |
 | Template `.dwt` TCVN | `tcvn_setup.py` | Layer, nét, kiểu chữ Arial nghiêng, dimstyle (mũi tên 30°, dấu phẩy), có thể kèm khung |
 | In PDF theo khung | `stvplot_run.py` | Gọi STVPlot (`STVPLOT-AUTO`), bookmark theo ký hiệu |
@@ -48,6 +52,7 @@ Trị số tiêu chuẩn (nét, chữ, kích thước, khung tên) lấy từ **
 | Claude Code (một dự án) | `<dự án>\.claude\skills\autocad-stv\` |
 | Antigravity (khuyến nghị: theo dự án) | `<workspace>\.agents\skills\autocad-stv\` |
 | Ứng dụng Claude (web/desktop) | Nén thư mục thành .zip rồi tải lên mục Skills |
+| Codex | `%USERPROFILE%\.codex\skills\autocad-stv\` (Codex đọc `SKILL.md` và `agents/openai.yaml`; gọi bằng `$autocad-stv`) |
 
    Trên Windows, thay vì chép, có thể tạo liên kết thư mục để `git pull` cập nhật luôn skill:
    ```bash
@@ -64,8 +69,15 @@ Cứ nói tự nhiên, kèm đường dẫn file. Ví dụ:
 - **W4:** "Vẽ tấm đế CT3 160×100 dày 8, bốn lỗ Ø11 cách mép 15, lỗ giữa Ø30, khổ A4 tỷ lệ 1:1, ký hiệu TD-01, xuất DWG."
 - **Template:** "Tạo template A3 có khung tên cơ quan, lưu `STV_A3.dwt`."
 - **In:** "In `CumKhoa.dwg` ra PDF theo khung, bookmark theo ký hiệu bản vẽ."
+- **W5:** "Lập hồ sơ `GiaDo.dwg`." · "Chép nguyên `GiaDo.dwg` sang file mới, giữ các layout in, kiểm có thiếu kích thước không." · "Trích `GiaDo.dwg` thành spec rồi vẽ lại theo TCVN."
+- **W6:** "Làm bản vẽ tấm đế tham số L × B, xuất thêm file AutoLISP và khối 3D." · "Vẽ lại bản đó với L = 200."
+- **Ảnh bất kỳ:** "Đồ lại ảnh chụp màn hình AutoCAD nền đen này thành DXF, 1 px = 0,5 mm."
+- **PDF không phải bản vẽ cơ khí:** "Chuyển sơ đồ khối trong `SoDo.pdf` trang 1 thành DXF."
+- **So với bản gốc:** "Chồng hình `ra.dwg` lên `scan.jpg`, dùng 4 góc tấm làm điểm neo."
 
-**Kết quả thường gồm:** file DXF/DWG mới; `*.spec.json`; `*.bao_cao.json` (trạng thái); `*.chong_hinh.png` (ảnh chồng hình với bản gốc, ở W1 và W2); W3 có thêm hồ sơ `.md`.
+**Kết quả thường gồm:** file DXF/DWG mới; `*.spec.json`; `*.bao_cao.json` (trạng thái); `*.xem_truoc.png` (ảnh xem trước); `*.manifest.json` (danh sách file + hash + trạng thái tổng); `*.chong_hinh.png` (ảnh chồng hình với bản gốc, ở W1 và W2); W3 và W5 có thêm hồ sơ `.md`; W6 có file `.lsp`.
+
+**Chữ trong bản vẽ:** kiểu chữ TCVN là **Arial nghiêng**, không dùng chữ đứng. `inspect_dwg.py` và `tcvn_audit.py` báo khi gặp kiểu chữ đứng; `tcvn_fix.py` đặt lại. Cần chữ không phải Latin (tiếng Trung…) thì `draw_spec.py --font simhei.ttf`.
 
 **Đọc trạng thái báo cáo:**
 
@@ -111,11 +123,14 @@ Lỗi COM chi tiết: `references/R3_ket-noi-autocad.md`.
 - **W2:** chưa thử trên ảnh chụp thật; chưa dựng DIMENSION, mũi tên, ký hiệu từ ảnh; lỗ rất nhỏ hoặc vòng nét chấm gạch có thể bị vỡ thành đoạn ngắn.
 - **W3:** đổi tên layer không rõ nghĩa cần anh duyệt bảng ánh xạ; không tự sửa nội dung kỹ thuật.
 - **W4:** số vị trí vẽ bằng COM còn gạch chân kép (bản DXF đúng); chưa tự xếp hình chiếu theo góc chiếu thứ nhất.
+- **W5:** spec chỉ chứa model space (layout giấy giữ bằng `dwg_copy`); kích thước tọa độ, LEADER đứng riêng, ACIS, proxy, ảnh vào mục cần duyệt; bản sao chỉ kéo theo kiểu/block đang dùng.
+- **W6:** khối 3D chỉ tạo được qua AutoCAD (COM hoặc AutoLISP), backend dxf bỏ qua; chữ kích thước ghi đè và nội dung bảng trong .lsp là chuỗi tĩnh.
+- **Chồng hình** chỉ chứng minh hình dạng, không chứng minh kích thước.
 
 ## 8. Kiểm thử và eval
 - `tests/`: test offline, gồm đường chuẩn của các tình huống eval (`test_eval_duong_chuan.py`).
-- `evals/kich_hoat.json`: 20 câu nên hoặc không nên gọi skill. Chạy bằng script `run_eval.py` của skill-creator trên máy có Claude Code CLI.
-- `evals/<tình huống>/`: 5 tình huống (W1, W2, W3, W4, template) theo định dạng `claude plugin eval`:
+- `evals/kich_hoat.json`: 26 câu nên hoặc không nên gọi skill. Chạy bằng script `run_eval.py` của skill-creator trên máy có Claude Code CLI.
+- `evals/<tình huống>/`: 9 tình huống (W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template) theo định dạng `claude plugin eval`:
   ```bash
   claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
   ```

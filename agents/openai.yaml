@@ -1,0 +1,4 @@
+interface:
+  display_name: "AutoCAD STV Skills"
+  short_description: "Dựng, sao chép, chuẩn hóa bản vẽ cơ khí AutoCAD theo TCVN (PDF/ảnh → DWG, spec, AutoLISP, 3D)."
+  default_prompt: "Dùng $autocad-stv: chọn luồng phù hợp trong SKILL.md, kiểm đầu vào và spec trước khi mở AutoCAD (phiên riêng), ghi ra file mới, rồi báo đúng trạng thái của báo cáo JSON kèm các mục cần duyệt; không khẳng định kích thước thật từ pixel."

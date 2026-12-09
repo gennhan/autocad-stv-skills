@@ -6,7 +6,7 @@ Bao_cao_nghien_cuu §7: đơn vị mm (không phải point), xử lý trang xoay
 Bezier nhận cung/tròn qua geom.segment_polyline khi được, bề rộng nét → layer đậm/mảnh, chữ đọc được (TCVN3)."""
 import math
 
-from lib import tcvn3
+from lib import chu, tcvn3
 
 PT_MM = 25.4 / 72.0
 
@@ -159,9 +159,18 @@ def texts(page):
                 o = sp.get("origin")
                 h = max(float(sp.get("size", 10)) * 0.72 * PT_MM, 0.5)     # cỡ chữ PDF ≈ 1,39 × chiều cao chữ hoa
                 pt = f(pymupdf.Point(o[0], o[1]))
-                out.append({"type": "text", "text": s, "point": pt, "height": round(h, 3),
-                            "rotation": round(ang + page.rotation, 3) % 360 if (ang or page.rotation) else 0,
-                            "evidence_level": "known"})
+                e = {"type": "text", "text": s, "point": pt, "height": round(h, 3),
+                     "rotation": round(ang + page.rotation, 3) % 360 if (ang or page.rotation) else 0,
+                     "evidence_level": "known"}
+                # giữ chiều dài dòng như PDF (font gốc thường hẹp hơn Arial): co/giãn hệ số rộng chữ
+                x0, y0, x1, y1 = sp["bbox"]
+                room = (abs(x1 - x0) * abs(dx) + abs(y1 - y0) * abs(dy)) * PT_MM
+                w = chu.width(s, h)
+                if w > 0 and room > 0:
+                    k = room / w
+                    if abs(k - 1) > 0.03:
+                        e["width_factor"] = round(max(0.4, min(1.6, k)), 3)
+                out.append(e)
     for i, e in enumerate(out):
         e["id"] = f"T{i + 1}"
     return out

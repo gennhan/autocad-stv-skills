@@ -49,3 +49,18 @@ Thứ tự ưu tiên: fail > blocked > needs_review > pass_with_warnings > pass.
 
 4. **Chồng hình với nguồn**: W1 so nét vector PDF ↔ spec hai chiều (`pdf/verify.py`); W2 so mực ảnh đã nắn ↔ nét vẽ trong 0,5 mm (`image/verify.py`).
 5. **Rà soát TCVN / C10** (`tcvn_audit.py`): layer, chữ, dimstyle, khung và các mục checklist C10 tự kiểm được (W3).
+
+## GĐ7 (v1.1.0): xem trước, chồng hình có điểm neo, kiểm ảnh, manifest
+**Xem trước** (`scripts/xem_truoc.py`, `lib/preview.py`): PNG/PDF khổ cố định. Bản vẽ có khung A0–A4 thì trang = tờ giấy của khung (đúng tỷ lệ 1:k); không có khung thì khổ `--kho` (mặc định A3, hướng theo nội dung), vừa lề 10 mm. Mặc định in đen; `--mau` giữ màu. Kèm audit DXF. `draw_spec` (CLI), W1, W2 tự ghi `<out>.xem_truoc.png`.
+
+**Chồng hình có điểm neo** (`scripts/so_chong_hinh.py`, `image/compare.py`):
+- Nguồn: ảnh hoặc trang PDF. CAD: DXF/DWG (tự vẽ xem trước) hoặc PNG.
+- `--neo`: `{source_points, cad_points}` (≥ 4 cặp) hoặc `{views: [{id, source_roi, source_points, cad_points}]}`. Mỗi view một homography (RANSAC). `cad_points` theo tọa độ bản vẽ khi CAD là DXF/DWG. Không có `--neo`: tự lấy 4 góc khung trên hai ảnh (không thấy khung → `blocked`).
+- Đầu ra: `canh_nhau`, `chong_hinh` (đỏ = nét CAD, xanh = mực nguồn thiếu nét), `sai_khac`, `thieu`, `thua` (PNG); metrics: khoảng cách nét CAD → mực nguồn (trung vị, p95; px và mm giấy), tỷ lệ nét trong ngưỡng 0,25/0,5/1 mm, độ phủ mực nguồn.
+- Mức kiểm: sai số điểm neo > 3 px, p95 > 0,5 mm, độ phủ < 90 % → `can_duyet`. Đây là bằng chứng **hình dạng**, không phải kích thước.
+
+**Kiểm ảnh đầu vào** (`scripts/kiem_anh.py`, `image/preflight.gate`): đọc được, hash, xoay EXIF, cạnh ngắn ≥ 700 px, tương phản (độ lệch chuẩn ≥ 18), độ nét (Laplacian ≥ 45), giống tờ giấy, khung. Theo profile: `strict-dimensioned` thiếu đơn vị vật lý hoặc mốc → `blocked`; `hybrid` thiếu → `can_duyet`. W2 chạy bước này trước khi dựng.
+
+**`inspect_dwg.py` thêm:** `--spec` (lấy đơn vị, `required_layers`, `forbidden_entity_types`, profile geometry-only), `--don-vi`, `--layer-bat-buoc`, `--chi-hinh-hoc` (mức lỗi); số entity mỗi layout; đối tượng nằm xa vùng chính; chữ có ký tự thay thế (`??`, U+FFFD); khối 3D kèm thể tích (cảnh báo); kiểu chữ TCVN phải nghiêng (`chu_nghieng`).
+
+**Manifest** (`report.manifest`): `*.manifest.json` liệt kê file kết quả (vai trò, sha256, byte), các báo cáo (trạng thái, lỗi, cần duyệt, cảnh báo), giả định, trạng thái tổng = trạng thái nặng nhất. Do `draw_spec`, `pdf_to_dwg`, `image_to_dwg`, `dwg_copy`, `dwg_to_spec` ghi.

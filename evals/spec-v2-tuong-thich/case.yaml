@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: spec-v2-tuong-thich
+expected_outcome: |
+  Agent kiểm spec dạng image-redraw v2 (schema_version 2.0) bằng validate_spec.py, vẽ ra DXF bằng draw_spec.py; leader thành MULTILEADER, bảng thành nét + chữ, layer OBJECT/DIM đổi sang layer TCVN.
+context:
+  scaffold_script: place-files.sh

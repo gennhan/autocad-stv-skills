@@ -58,3 +58,13 @@ Script đánh giá: `_Nghien_cuu/gd5/danh_gia_w2.py`.
 - Lỗ nhỏ (r < 1,5 mm), vòng nét chấm gạch, đường cong tự do có thể ra thành các đoạn ngắn hoặc cung rời.
 - Ảnh dưới khoảng 6 px/mm (150 dpi) thì khó tách nét đậm/mảnh và chữ nhỏ; báo cáo sẽ cảnh báo.
 - Chưa thử trên ảnh scan hoặc ảnh chụp thật (chỉ có scan giả). Ảnh chụp nghiêng mạnh, lóa, gấp nếp chưa được xử lý.
+
+## GĐ7: cửa kiểm ảnh và chế độ tự do
+**Cửa kiểm** (`kiem_anh.py`, cũng chạy đầu `image_to_dwg.py`): `--profile`, `--don-vi`, `--neo`, `--canh-ngan-min`. `strict-dimensioned` thiếu đơn vị/mốc → `blocked`, không dựng. Xem `R2_nghiem-thu.md`.
+
+**Chế độ tự do** (`--che-do tu-do`, `image/trace_tu_do.py`) cho ảnh **không phải tờ bản vẽ có khung**: ảnh chụp màn hình CAD (nét sáng nền tối), phác thảo, sơ đồ, ảnh chi tiết.
+- Cực tính tự nhận (`--cuc-tinh auto|toi|sang`), ngưỡng Otsu hoặc `--nguong`.
+- Cắt theo vùng có mực; đoạn thẳng Hough (bắt ngang/đứng trong ±1,5°, gộp đoạn trùng); đường tròn (`--duong-tron`); phần còn lại → polyline theo đường viền (`--khong-contour` để tắt).
+- Tọa độ = px × `--mm-px` (đơn vị mm, evidence `scaled`) hoặc unitless (evidence `inferred`, có cảnh báo).
+- Chồng hình raster: độ phủ mực ảnh trong 5 px ≥ 90 %.
+Không dựng chữ, kích thước ở chế độ này.

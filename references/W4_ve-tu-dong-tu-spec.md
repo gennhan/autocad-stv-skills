@@ -58,3 +58,18 @@ Gỡ bằng lệnh `STVPLOT-NOAUTOLOAD`. Chi tiết ở README của STVPlot.
 - `mau_ban_ve_lap.json` vẽ bằng hai backend (DXF→DWG và COM) cho cùng số đối tượng từng loại: 3 HATCH, 1 SPLINE, 1 ELLIPSE, 3 MLEADER, 1 FCF (TOLERANCE), 1 LEADER, 5 INSERT, 2 DIMENSION.
 - In bằng STVPlot ra 1 trang A3, bookmark `STV-MAU.02.00.00.BL`.
 - Ảnh PDF do AutoCAD vẽ cho thấy đúng: khung dung sai, số vị trí trên giá, ghi chú gạch chân, nhám, hatch.
+
+## GĐ7: bảng, block, cờ draw_spec
+- Entity `table` (spec v2), `insert` + `spec.blocks`, `solid3d`: R1 và `W6_tham-so-autolisp-3d.md`.
+- Cờ `draw_spec.py`:
+
+| Cờ | Tác dụng |
+|---|---|
+| `--param TEN=GIA_TRI` | Đổi tham số (lặp lại được) |
+| `--chi-hinh-hoc` | Bỏ chữ, kích thước, ghi chú, ký hiệu (chữ trong bảng cũng bỏ); số bị bỏ ghi vào báo cáo |
+| `--bo hatch,center_mark` | Bỏ các loại entity chỉ định |
+| `--khong-gian paper` | Vẽ vào paper space (layout đầu tiên) |
+| `--template x.dxf` / `x.dwt` | Template: .dxf với backend dxf, .dwt/.dwg với backend com; thiết lập TCVN còn thiếu được thêm |
+| `--font simhei.ttf` | Font thay Arial nghiêng cho kiểu chữ TCVN (chữ CJK…), có cảnh báo |
+| `--ghi-de` | Cho ghi đè; mặc định đích đã có thì ghi sang tên mới có hậu tố thời gian |
+| `--khong-xem-truoc` | Không ghi `<out>.xem_truoc.png` |

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: w2-anh-tu-do
+expected_outcome: |
+  Agent dùng image_to_dwg.py --che-do tu-do (cực tính nét sáng nền tối), khai --mm-px theo tỷ lệ người dùng cho, ra DXF, báo độ phủ chồng hình và nói rõ hình học chỉ là ước lượng từ pixel.
+context:
+  scaffold_script: place-files.sh

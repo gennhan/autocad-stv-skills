@@ -97,3 +97,12 @@ Báo cáo có thêm `vung_thieu_net` và `vung_net_thua`: các ô 5 mm trên t�
 - Độ phủ ≥ 99,96 %, độ đúng 100 %, sai lệch lớn nhất 0,32 mm trên giấy.
 - DIMENSION tự đo hiển thị đúng số ghi khi kiểm lại trong AutoCAD: 81/81 trên 4 trang đọc được chữ. 4 kích thước ghi đè chữ (có cảnh báo).
 - Chi tiết số liệu: `_Nghien_cuu/Bao_cao_GD2.md`.
+
+## Chế độ thô (`--che-do tho`, GĐ7)
+Cho PDF **không phải bản vẽ cơ khí** (sơ đồ khối, mặt bằng, biểu đồ) hoặc khi pdfparse không tách được trang. `pdf/raw.py`:
+- mọi path → mm tờ giấy (25,4/72 mm mỗi point), gốc dưới-trái của trang **đã xoay**;
+- `l` đoạn, `c` Bezier (12 đoạn), `re` và `qu` thành polyline kín; đa giác kín gần tròn → CIRCLE;
+- bề rộng nét chia đậm/mảnh (điểm giữa hai cụm khi nét lớn ≥ 1,5 × nét nhỏ), nét có `dashes` → Net khuat;
+- path chỉ tô: bỏ, trừ `--vung-to` (→ hatch SOLID); path trắng bỏ;
+- chữ đọc được → TEXT (cỡ, góc, TCVN3 → Unicode), hệ số rộng chữ co/giãn để dòng dài đúng như PDF (font gốc thường hẹp hơn Arial).
+Profile `visual-trace`; không có DIMENSION, hình chiếu, khung tên ngữ nghĩa. Chồng hình raster trang PDF ↔ nét đã dựng (bỏ vùng chữ ở cả hai phía): p95 ≤ 0,5 mm, độ phủ ≥ 90 %. Thử trên sơ đồ khối tổng hợp (trang thường và trang xoay 90°): p95 0,17 mm, độ phủ 99,99 %. Trên tờ bảng kê XCH37 (`Dai quan sat.pdf` tr.3, chữ TCVN3): p95 0,34 mm, độ phủ 99,5 %, chữ tiếng Việt đúng, không tràn ô.

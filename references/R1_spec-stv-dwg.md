@@ -99,3 +99,23 @@ Ví dụ: `{"id": "buoc-lo", "type": "sum", "terms": [30, 60, 30], "expected": "
 
 ## Mẫu
 `samples/mau_toi_thieu.json`: tấm đế 120×60 có 2 lỗ, cung, vát, 6 kích thước và 2 ràng buộc.
+
+## GĐ7 (v1.1.0)
+**Tham số.** Khối `params` và chuỗi `"=biểu thức"` ở mọi trường số; chữ có `{ten}`. Chi tiết: `W6_tham-so-autolisp-3d.md` §1. Lỗi biểu thức là lỗi spec (`bieu_thuc`). `validate_spec` ghi trị số tham số đã tính vào `metrics.params`.
+
+**Entity mới.**
+| `type` | Trường bắt buộc | Ghi chú |
+|---|---|---|
+| `table` | `origin` (góc dưới-trái), `col_widths`, `row_heights`; tùy chọn `cells` [hàng][cột], `text_height` (mặc định 3,5), `text_padding`, `draw_cell_text` | Nét kẻ layer của bảng (mặc định Net manh), chữ layer Chu căn trái giữa ô; hàng đếm từ trên xuống |
+| `insert` | `name`, `point`; tùy chọn `scale` (số hoặc [sx, sy]), `rotation`, `attribs` | Block lấy từ `spec.blocks` (`{tên: {base, entities, attdefs}}`); thiếu block → cảnh báo |
+| `solid3d` | `op`, `bien_dang` | Xem `W6_tham-so-autolisp-3d.md` §3 |
+
+**Ràng buộc mới:** `trong_bao`, `khong_chong` (W6 §1).
+
+**`validation`:** thêm `required_view_ids` (mỗi id phải có trong `views`).
+
+**Tương thích spec image-redraw v2 (repo tham khảo).** Spec có `"schema_version": "2.0"` được chuẩn hóa khi đọc:
+- entity `leader` (`points`, `text`, `text_height`) → `mleader` có mũi tên;
+- layer `OBJECT`, `HIDDEN`, `CENTER`, `DIM`, `TEXT`, `BORDER`, `TABLE`, `CONSTRUCTION`, `ASSUMPTION` → `Net dam`, `Net khuat`, `Duong tam`, `Kich thuoc`, `Chu`, `Khung ten`, `Net manh`, `Phu tro`, `Gia dinh`; layer khác (STRUCTURE, WINDOW, DOOR…) tự khai báo thành layer thêm; `required_layers` đổi theo;
+- linetype không có trong bảng TCVN bị bỏ (ghi ở `_ghi_chu_v2`); `metadata.text_style` bị bỏ (chữ theo TCVN; font khác dùng `draw_spec --font`).
+Mẫu `minimal-example.json` của repo tham khảo qua `validate_spec` và vẽ được bằng cả hai backend (đã thử 09/12/2026).

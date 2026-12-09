@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: w5-ho-so-dung-lai
+expected_outcome: |
+  Agent dùng luồng W5: dwg_profile.py lập hồ sơ, dwg_to_spec.py trích spec và dựng lại ra file mới (--dung-lai), báo đúng trạng thái đối chứng, giữ block, không sửa file nguồn.
+context:
+  scaffold_script: place-files.sh

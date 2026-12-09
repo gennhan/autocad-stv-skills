@@ -138,3 +138,60 @@ def test_kich_hoat_json():
     assert len(q) >= 20 and all(set(x) == {"query", "should_trigger"} for x in q)
     n = sum(x["should_trigger"] for x in q)
     assert 8 <= n <= len(q) - 8
+
+
+def test_w5_ho_so_dung_lai(tmp_path):
+    src = EV / "w5-ho-so-dung-lai" / "files" / "ban_ve_nguon.dxf"
+    h = sha(src)
+    run("dwg_profile.py", "--dwg", src, "--md", tmp_path / "ho_so.md", "--report", tmp_path / "ho_so.json")
+    pr = json.loads((tmp_path / "ho_so.json").read_text(encoding="utf-8"))["metrics"]
+    assert any(b["ten"] == "BU_LONG" and b["so_lan_chen"] == 3 for b in pr["block"])
+    rp = tmp_path / "rt.json"
+    run("dwg_to_spec.py", "--dwg", src, "--out", tmp_path / "nguon.spec.json", "--dung-lai", tmp_path / "moi.dxf",
+        "--report", rp)
+    assert json.loads(rp.read_text(encoding="utf-8"))["status"] == "pass"
+    spec = json.loads((tmp_path / "nguon.spec.json").read_text(encoding="utf-8"))
+    assert "BU_LONG" in spec["blocks"] and sum(e["type"] == "insert" for e in spec["entities"]) == 3
+    refs = [r for r in ezdxf.readfile(tmp_path / "moi.dxf").modelspace().query("INSERT") if r.dxf.name == "BU_LONG"]
+    assert sorted(r.get_attrib_text("SO") for r in refs) == ["1", "2", "3"]
+    assert sha(src) == h
+
+
+def test_w2_anh_tu_do(tmp_path):
+    src = EV / "w2-anh-tu-do" / "files" / "man_hinh.png"
+    out, rp = tmp_path / "mh.dxf", tmp_path / "mh.json"
+    run("image_to_dwg.py", "--anh", src, "--out", out, "--che-do", "tu-do", "--mm-px", "0.5", "--duong-tron",
+        "--report", rp)
+    r = json.loads(rp.read_text(encoding="utf-8"))
+    assert r["status"] in ("pass", "pass_with_warnings") and r["metrics"]["cuc_tinh"] == "sang"
+    msp = ezdxf.readfile(out).modelspace()
+    assert any(abs(c.dxf.radius - 35) < 1.5 for c in msp.query("CIRCLE"))
+    xs = [p for l in msp.query("LINE") for p in (l.dxf.start.x, l.dxf.end.x)]
+    assert max(xs) - min(xs) == pytest.approx(270, abs=3)
+
+
+def test_spec_v2_tuong_thich(tmp_path):
+    src = EV / "spec-v2-tuong-thich" / "files" / "spec_cu.json"
+    rv = tmp_path / "v.json"
+    run("validate_spec.py", "--spec", src, "--report", rv)
+    assert json.loads(rv.read_text(encoding="utf-8"))["status"] in ("pass", "pass_with_warnings")
+    out = tmp_path / "v2.dxf"
+    run("draw_spec.py", "--spec", src, "--out", out)
+    msp = ezdxf.readfile(out).modelspace()
+    assert len(msp.query("MULTILEADER")) == 1
+    assert {"A", "B", "1", "2"} <= set(texts(ezdxf.readfile(out)))
+    assert len(msp.query('LWPOLYLINE[layer=="Net dam"]')) == 1
+
+
+def test_w6_tham_so_lisp_3d(tmp_path):
+    ts, t3 = ROOT / "samples" / "tam_de_tham_so.json", ROOT / "samples" / "tam_de_3d.json"
+    run("draw_spec.py", "--spec", ts, "--out", tmp_path / "l200.dxf", "--param", "L=200")
+    pl = ezdxf.readfile(tmp_path / "l200.dxf").modelspace().query("LWPOLYLINE")
+    assert any(max(p[0] for p in e.get_points("xy")) == 200 for e in pl)
+    run("spec_to_lisp.py", "--spec", t3, "--out", tmp_path / "td.lsp")
+    code = (tmp_path / "td.lsp").read_text(encoding="utf-8")
+    assert "(setq p:_l 160.0)" in code and "C:STV_VE" in code and "'AddExtrudedSolid" in code
+    rp = tmp_path / "d.json"
+    run("draw_spec.py", "--spec", t3, "--out", tmp_path / "td.dxf", "--report", rp)
+    r = json.loads(rp.read_text(encoding="utf-8"))
+    assert r["status"] == "pass_with_warnings" and any("solid3d" in w for w in r["warnings"])

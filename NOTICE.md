@@ -12,6 +12,27 @@ Cố ý không kế thừa: `--restart-autocad` (chạy `taskkill /IM acad.exe /
 
 Bản clone dùng để tham khảo: `D:\Claude\AutoCAD STV Skills\autocad-dwg-stv-skill` (chỉ đọc).
 
+### Bảng kế thừa chức năng (GĐ7, v1.1.0)
+Mọi chức năng của repo tham khảo đều có chức năng tương ứng (viết lại, không chép mã):
+
+| Repo tham khảo | AutoCAD STV Skills | Hơn ở đâu |
+|---|---|---|
+| `dwg_prompt_builder.py` – prompt Markdown của một DWG | `dwg_profile.py` | Mọi không gian/layout, kích thước kèm trị số, block có thuộc tính/xref, kiểu chữ đang dùng/SHX/TCVN3, khung tên mẫu, phân loại theo bảng kê/số vị trí, rủi ro |
+| `dwg_redraw.py` – CopyObjects + đếm entity | `dwg_copy.py` + `dwg_compare.py` | Chép **mọi** layout kèm thiết lập in; đối chứng thêm trị số kích thước, layer, block, chữ, bao hình |
+| Trích dữ liệu (DXFOUT/DATAEXTRACTION) để viết mã vẽ lại; `prompt-template.md` | `dwg_to_spec.py` → `draw_spec.py` / `spec_to_lisp.py` | Tự động; giữ block, khung, nhám, dung sai; mục không ánh xạ được vào danh sách cần duyệt |
+| Chế độ ảnh + thông số → AutoLISP, khối 3D, khối tham số | `params` + biểu thức, `spec_to_lisp.py`, `solid3d` | AutoLISP chạy thử và đối chứng tự động; thể tích khối kiểm theo tính tay |
+| `preflight_image_redraw.py` | `kiem_anh.py` (`image/preflight.gate`) | Cùng chặn theo profile; thêm dò khung, khổ giấy, nắn phối cảnh (W2) |
+| `validate_image_redraw_spec.py` | `validate_spec.py` (`lib/spec.py`) | Thêm ràng buộc song song, vuông góc, đồng tâm, bằng bán kính, `trong_bao`, `khong_chong`; kiểm block, tham số |
+| `draw_image_spec.py` (`--geometry-only`, `--omit`, `--space`, `--template`, `--text-font`, chống ghi đè, `--dry-run`) | `draw_spec.py` (`--chi-hinh-hoc`, `--bo`, `--khong-gian`, `--template`, `--font`, `--ghi-de`, `--dry-run`) | Hai backend (ezdxf không cần AutoCAD, COM); kích thước giữ `<>`; MLEADER thật; spec v2 đọc được (leader, table, layer tiếng Anh) |
+| `inspect_dwg_output.py` | `inspect_dwg.py` | Thêm kiểm thiết lập TCVN, chữ nghiêng, đối tượng lạc, khối 3D; lấy yêu cầu từ spec |
+| `render_dxf_preview.py` | `xem_truoc.py` (`lib/preview.py`) | Khổ theo khung trong bản vẽ, đúng tỷ lệ 1:k, PNG + PDF, trả phép đổi tọa độ cho chồng hình |
+| `compare_redraw.py` | `so_chong_hinh.py` (`image/compare.py`) | Điểm neo theo tọa độ bản vẽ, tự dò khung khi không có neo, đổi khoảng cách ra mm giấy |
+| `image_to_dxf_open_source.py` | `image_to_dwg.py --che-do tu-do` | Cực tính tự nhận, gộp đoạn trùng, layer TCVN, chồng hình, báo cáo |
+| `pdf_vector_to_dxf.py` | `pdf_to_dwg.py --che-do tho` (và W1 đầy đủ) | mm thay point, trang xoay, `re`/`qu` kín, nhận đường tròn, nét đậm/mảnh/đứt, chữ TCVN3 |
+| Manifest cuối (hash, profile, trạng thái) | `report.manifest()` → `*.manifest.json` | Do mọi luồng chính tự ghi |
+| `agents/openai.yaml` (Codex) | `agents/openai.yaml` | |
+| Ghi chú ổn định COM | `references/R3_ket-noi-autocad.md`, `lib/acad_link.py` | Chỉ thử lại khi COM bận; phiên riêng tự dọn |
+
 ## pdfparse và tcvn3 (dự án XCH37 của người dùng)
 `D:\Claude\BV XCH37\0.3D\_Quan ly\scripts\`. `scripts/lib/tcvn3.py` chuyển từ `tcvn3.py` của dự án này và sửa lỗi nhận tên font subset dạng `ABCDEF+.VnArial`.
 

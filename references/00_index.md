@@ -11,6 +11,7 @@
 | `W2_anh-scan-sang-dwg.md` | Ảnh/scan → DWG: nắn khung, khổ giấy, vector hóa nét, vùng chữ cho agent đọc, chồng hình, giới hạn | Khi người dùng đưa ảnh chụp/scan bản vẽ |
 | `W3_chuan-hoa-dwg-tcvn.md` | Rà soát DWG/DXF có sẵn (layer, chữ/TCVN3, dimstyle, khung, C10 tự kiểm) và sửa trên bản sao | Khi người dùng đưa DWG cũ cần chuẩn hóa |
 | `W1_pdf-vector-sang-dwg.md` | Luồng PDF vector → DWG: lệnh, hệ tọa độ/tỷ lệ, nét → layer, kích thước, kiểm chồng hình, giới hạn | Khi người dùng đưa PDF bản vẽ cần ra DWG |
+| `W6_tham-so-autolisp-3d.md` | Tham số và biểu thức trong spec, block, AutoLISP tham số hóa (`spec_to_lisp.py`), khối 3D `solid3d` | Khi cần bản vẽ đổi kích thước được, mã AutoLISP, hoặc khối 3D đơn giản |
 | `W5_dwg-nguon.md` | DWG có sẵn: hồ sơ bản vẽ (prompt riêng), bản sao chính xác mọi layout, đối chứng hai bản vẽ, trích spec để dựng lại | Khi người dùng đưa DWG cần chép, dựng lại hoặc so sánh |
 
 

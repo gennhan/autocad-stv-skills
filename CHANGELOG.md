@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 1.1.0 – 09/12/2026 (GĐ7: kế thừa toàn bộ chức năng repo tham khảo)
+Gộp các lô A–D dưới đây, cộng phần phát hành:
+- Mọi chức năng của pengxiaoan/autocad-dwg-redraw-skill có chức năng tương ứng, bảng đối chiếu ở `NOTICE.md`. Cố ý không kế thừa `--restart-autocad` (tắt mọi AutoCAD) và việc mặc định gắn vào phiên người dùng.
+- Chữ trong bản vẽ: Arial nghiêng (yêu cầu người dùng).
+- SKILL.md: mô tả mới (bỏ loại trừ "mô hình 3D", giữ loại trừ Inventor/SolidWorks/Revit và 3D phức tạp; thêm sao chép DWG, AutoLISP, khối 3D, chồng hình), bảng luồng W1–W6 và nghiệm thu.
+- `references/W6_tham-so-autolisp-3d.md` mới; R1, R2, R3, W1, W2, W4 cập nhật.
+- `agents/openai.yaml` (Codex) và mục cài đặt Codex trong hướng dẫn.
+- W1 chế độ thô: hệ số rộng chữ theo chiều dài dòng PDF (không tràn ô).
+- Eval: thêm 4 tình huống (`w5-ho-so-dung-lai`, `w2-anh-tu-do`, `spec-v2-tuong-thich`, `w6-tham-so-lisp-3d`) và 6 câu kích hoạt (26 câu); đường chuẩn trong `tests/test_eval_duong_chuan.py`. 154 test offline.
+
 ## 1.1.0-loD – 09/12/2026 (GĐ7 lô D: tham số, block, AutoLISP, khối 3D)
 - `lib/bieu_thuc.py`: khối `params` và biểu thức `"=L-2*a"` ở mọi trường số (duyệt cây ast, không eval; + − × ÷ ** %, min max abs round sqrt, sin cos tan theo độ, asin acos atan atan2, pi); tham số tham chiếu nhau; chữ có `{ten}` (vd `"4 lỗ Ø{d}"`). `draw_spec --param L=200` vẽ lại khi đổi kích thước.
 - Ràng buộc mới `trong_bao` (entity nằm trong hộp hoặc trong một rectangle) và `khong_chong` (hình kín không chồng nhau).

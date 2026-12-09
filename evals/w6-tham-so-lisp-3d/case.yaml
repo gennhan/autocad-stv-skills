@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: w6-tham-so-lisp-3d
+expected_outcome: |
+  Agent viết spec có khối params (L, B, a, d, D, s) và biểu thức, vẽ DXF, đổi L=200 bằng --param, sinh AutoLISP bằng spec_to_lisp.py và thêm khối 3D solid3d (đùn tấm, trừ lỗ) – nói rõ khối 3D cần backend COM hoặc AutoLISP.

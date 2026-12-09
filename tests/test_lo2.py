@@ -49,7 +49,8 @@ def test_draw_assembly_dxf(tmp_path):
     tol = msp.query("TOLERANCE")[0]
     assert tol.dxf.content == r"{\Fgdt;f}%%v0,05%%vA"
     nham = [r for r in msp.query("INSERT") if r.dxf.name.startswith("STV_NHAM")]
-    assert sorted(r.dxf.name for r in nham) == ["STV_NHAM", "STV_NHAM_CAT", "STV_NHAM_CAT"]
+    assert sorted(r.dxf.name for r in nham) == ["STV_NHAM_CAT", "STV_NHAM_CAT", "STV_NHAM_NGOAC"]
+    assert "(" not in {t.dxf.text for t in msp.query("TEXT")}         # ngoặc là cung trong block, không phải chữ
     assert {a.dxf.text for r in nham for a in r.attribs} >= {"3,2", "6,3"}
     assert msp.query("HATCH")[2].dxf.pattern_angle == pytest.approx(90)
     # bảng kê: 3 hàng + tiêu đề, sát trên khung tên
@@ -72,6 +73,30 @@ def test_roughness_symbol_geometry():
     assert a == pytest.approx(60.0)
     (c, r) = geo["khong_cat"][1]
     assert c[1] * math.sin(math.radians(30)) == pytest.approx(r)      # tròn tiếp xúc hai nhánh
+
+
+def test_roughness_value_clear_of_long_branch():
+    """Trị số căn phải sát nhánh dài: chữ dài bao nhiêu cũng không đè nhánh dài (lỗi '12,5' cũ)."""
+    x, y = ky_hieu.nham_value_point()                                   # mép phải chữ, cố định
+    t60 = math.tan(math.radians(60))
+    assert x < y / t60                                                  # trái nhánh dài tại chân chữ
+    assert y > 1.5                                                      # trên đỉnh nhánh ngắn
+    assert y + 1.0 < 3.0                                                # dưới đỉnh nhánh dài
+
+
+def test_roughness_general_brackets():
+    """'(√)': ngoặc cung cao 3,5h ôm √ cùng cỡ, không chạm √, cả cụm gọn trong ~7,3h bên phải đỉnh."""
+    lines, arcs = ky_hieu.nham_ngoac_geometry()
+    xs = [p[0] for a in lines for p in a]
+    ys = [p[1] for a in lines for p in a]
+    (cl, r, a0, a1), (cr, r2, b0, b1) = arcs
+    left_inner = cl[0] - r * math.cos(math.radians(30))                # đầu mút ngoặc trái
+    right_inner = cr[0] + r2 * math.cos(math.radians(30))              # đầu mút ngoặc phải
+    assert left_inner < min(xs) and max(xs) < right_inner
+    assert min(xs) - left_inner == pytest.approx(0.5) and right_inner - max(xs) == pytest.approx(0.5)
+    assert cl[1] - r / 2 <= min(ys) and max(ys) <= cl[1] + r / 2       # dây cung 3,5h ôm √ cao 3h
+    assert cl[0] - r > 3.0 / math.tan(math.radians(60))                # cách mép phải ký hiệu chính
+    assert ky_hieu.nham_chung_rong() == pytest.approx(7.27, abs=0.01)
 
 
 def test_parts_list_on_drawing():

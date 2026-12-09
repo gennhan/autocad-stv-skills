@@ -273,14 +273,10 @@ class DxfWriter:
             "xscale": k, "yscale": k, "rotation": float(e.get("rotation", 0))})
         ref.add_auto_attribs({"RA": str(e.get("value", ""))})
         if e.get("chung"):
-            # nhám chung góc trên phải: "6,3 (√)" – ký hiệu cơ bản trong ngoặc đặt bên phải
-            x, y = e["point"][0], e["point"][1]
-            base = ky_hieu.ensure_nham_dxf(self.doc, "co_ban", self.text_style, specmod.layer_of(e))
-            gap = 2.6 * k
-            self.text({"text": "(", "point": [x + gap, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
-            r = self.msp.add_blockref(base, (x + gap + 2.4 * k, y), dxfattribs=self._attr(e) | {"xscale": k, "yscale": k})
-            r.add_auto_attribs({"RA": ""})
-            self.text({"text": ")", "point": [x + gap + 4.8 * k, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+            # nhám chung góc trên phải: "6,3 (√)" – block ngoặc cùng gốc, cùng tỷ lệ với ký hiệu chính
+            ngoac = ky_hieu.ensure_nham_ngoac_dxf(self.doc, specmod.layer_of(e))
+            self.msp.add_blockref(ngoac, e["point"][:2], dxfattribs=self._attr(e) | {
+                "xscale": k, "yscale": k, "rotation": float(e.get("rotation", 0))})
 
     def gdt(self, e):
         from lib import ky_hieu
@@ -507,12 +503,8 @@ class ComWriter:
         name = ky_hieu.ensure_nham_com(self.doc, e.get("kieu", "cat_got"), self.text_style, specmod.layer_of(e))
         self._nham_ref(name, e["point"], k, float(e.get("rotation", 0)), str(e.get("value", "")), e)
         if e.get("chung"):
-            x, y = e["point"][0], e["point"][1]
-            base = ky_hieu.ensure_nham_com(self.doc, "co_ban", self.text_style, specmod.layer_of(e))
-            gap = 2.6 * k
-            self.text({"text": "(", "point": [x + gap, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
-            self._nham_ref(base, (x + gap + 2.4 * k, y), k, 0.0, "", e)
-            self.text({"text": ")", "point": [x + gap + 4.8 * k, y], "height": 3.6 * k, "layer": specmod.layer_of(e)})
+            ngoac = ky_hieu.ensure_nham_ngoac_com(self.doc, specmod.layer_of(e))
+            self._nham_ref(ngoac, e["point"], k, float(e.get("rotation", 0)), "", e)
 
     def gdt(self, e):
         from lib import ky_hieu

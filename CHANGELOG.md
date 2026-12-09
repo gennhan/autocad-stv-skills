@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 1.0.1 – 09/12/2026 (sửa ký hiệu nhám)
+- `roughness`: trị số (thuộc tính RA) căn phải sát nhánh dài. Trước đây căn trái nên trị số 4 ký tự trở lên (`12,5`, `Rz40`) đè lên nhánh dài.
+- `roughness` + `chung: true`: "(√)" thành block `STV_NHAM_NGOAC` (ngoặc là cung cao 3,5h, √ cùng cỡ ký hiệu chính), chèn cùng điểm, tỷ lệ, góc xoay với ký hiệu chính. Trước đây ngoặc là chữ cao 3,6·k (12,6 mm) nên cả cụm to và tràn sát nét khung.
+- Hai backend (ezdxf, COM) đổi giống nhau; thêm 2 test.
+
 ## 1.0.0 – 09/12/2026 (GĐ6: eval, hướng dẫn, phát hành)
 - `HUONG-DAN-SU-DUNG.md`: cài đặt, đăng ký skill trên Claude Code/Antigravity/ứng dụng Claude, cách giao việc từng luồng, đọc trạng thái, an toàn, đổi mẫu khung, sự cố, giới hạn.
 - `evals/kich_hoat.json` (20 câu nên/không nên gọi skill) và 5 tình huống `evals/<case>/` (W1, W2, W3, W4, template) theo định dạng `claude plugin eval`.

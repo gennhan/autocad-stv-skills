@@ -69,7 +69,8 @@ def run(src, out, kho=None, ty_le=None, texts=None, khung_mau=False, page=1, px_
     rep.assumptions.append(f"Khổ giấy: {prep['can_cu']}. Kích thước là 'scaled' theo khổ chuẩn – sai số do in/scan/"
                            "nắn không được hiệu chỉnh; không dùng làm số đo chế tạo khi chưa đối chiếu số ghi.")
     if spec["entities"]:
-        drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version)
+        drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version, preview=True)
+        rep.metrics["xem_truoc"] = drep.metrics.get("xem_truoc")
         for c in drep.checks:
             if not c["ok"]:
                 rep.check("ve:" + c["name"], False, c["detail"], c["level"])
@@ -123,6 +124,12 @@ def main(argv=None):
     report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
     rep = run(a.anh, a.out, a.kho, a.ty_le, to_spec.read_texts(a.chu), a.khung == "mau", a.trang, a.px_mm, report,
               a.backend, a.version)
+    from lib.report import manifest
+    stem = str(Path(a.out).with_suffix(""))
+    manifest(stem + ".manifest.json", [report], {
+        "nguon": a.anh, "spec": rep.metrics.get("spec"), "ban_ve": rep.metrics.get("file_ra"),
+        "anh_nan": stem + ".nan.png", "chong_hinh": stem + ".chong_hinh.png", "xem_truoc": rep.metrics.get("xem_truoc"),
+        "vung_chu": rep.metrics.get("vung_chu"), "bao_cao": report}, units="mm")
     print(rep.summary())
     print(json.dumps({k: rep.metrics[k] for k in ("kho", "can_cu_kho", "vector_hoa", "so_vung_chu", "chong_hinh")},
                      ensure_ascii=False, default=str))

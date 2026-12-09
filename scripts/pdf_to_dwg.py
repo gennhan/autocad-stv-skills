@@ -79,13 +79,14 @@ def run(pdf, page, out, meta=None, k0=None, backend="dxf", version=None, spec_on
         rep.check("spec_hop_le", vrep.status not in ("fail", "blocked"), vrep.summary().splitlines()[0])
         if spec_only or vrep.status in ("fail", "blocked"):
             return _finish(rep, report_path, t0)
-        drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version)
+        drep = draw_spec.run(str(spec_path), str(out), backend=backend, version=version, preview=True)
         for c in drep.checks:
             if not c["ok"]:
                 rep.check("ve:" + c["name"], False, c["detail"], c["level"])
         rep.assumptions.extend(drep.assumptions)
         rep.assumptions.append("[KN] " + b.cap_note)
         rep.metrics["file_ra"] = str(out)
+        rep.metrics["xem_truoc"] = drep.metrics.get("xem_truoc")
         dxf = out if out.suffix.lower() == ".dxf" else Path(drep.metrics.get("dxf_trung_gian", ""))
         if dxf and dxf.is_file():
             from pdf import verify
@@ -116,6 +117,16 @@ def _finish(rep, report_path, t0):
     return rep
 
 
+def _manifest(out, src, rep, report):
+    from lib.report import manifest
+    o = Path(out)
+    stem = o.with_suffix("")
+    manifest(Path(str(stem) + ".manifest.json"), [report] if Path(report).is_file() else [rep],
+             {"nguon": src, "spec": rep.metrics.get("spec"), "ban_ve": rep.metrics.get("file_ra"),
+              "chong_hinh": str(stem) + ".chong_hinh.png", "xem_truoc": rep.metrics.get("xem_truoc"),
+              "bao_cao": report}, units="mm")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Dựng DWG/DXF chuẩn TCVN từ một trang PDF vector.")
     ap.add_argument("--pdf", required=True)
@@ -144,6 +155,7 @@ def main(argv=None):
     report = a.report or str(Path(a.out).with_suffix("")) + ".bao_cao.json"
     rep = run(a.pdf, a.page, a.out, meta, k0, a.backend, a.version, a.spec_only, not a.no_overlay, report,
               not a.khong_kiem_dwg, a.khung == "mau")
+    _manifest(a.out, a.pdf, rep, report)
     print(rep.summary())
     print("Báo cáo:", report)
     return 0 if rep.status in ("pass", "pass_with_warnings", "needs_review") else 1

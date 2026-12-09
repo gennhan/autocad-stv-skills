@@ -64,6 +64,10 @@ def main(argv=None):
     ap.add_argument("--version")
     a = ap.parse_args(argv)
     rep = run(a.dwg, a.out, a.report, a.dung_lai, a.version)
+    from lib.report import manifest
+    o = Path(a.out)
+    manifest(o.with_name(o.stem.replace(".spec", "") + ".manifest.json"), [rep],
+             {"nguon": a.dwg, "spec": a.out, "dung_lai": a.dung_lai, "bao_cao": a.report})
     print(rep.summary())
     t = rep.metrics["trich"]
     print(f"Spec: {a.out} – {t['so_entity']} entity {t['theo_loai']}, {len([c for c in rep.checks if c['name'] == 'chua_anh_xa'])} mục chưa ánh xạ")

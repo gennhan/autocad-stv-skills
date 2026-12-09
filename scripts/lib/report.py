@@ -100,3 +100,40 @@ class Report:
             for msg in d[key]:
                 lines.append(f"  [{key}] {msg}")
         return "\n".join(lines)
+
+
+RANK = {st: i for i, st in enumerate(STATUSES)}
+
+
+def manifest(path, reports=(), files=None, profile=None, units=None, note=None):
+    """Manifest cuối của một lần dựng: file (vai trò, sha256), các báo cáo (trạng thái, lỗi, cần duyệt…), giả định,
+    trạng thái tổng = trạng thái nặng nhất. reports: Report, dict báo cáo, hoặc đường dẫn file báo cáo JSON."""
+    items, assumptions = [], []
+    worst = "pass"
+    for r in reports:
+        src = None
+        if isinstance(r, (str, Path)):
+            src = str(r)
+            with open(r, "r", encoding="utf-8") as f:
+                r = json.load(f)
+        d = r.to_dict() if isinstance(r, Report) else r
+        items.append({"tool": d.get("tool"), "status": d.get("status"), "file": src,
+                      **{k: d.get(k, []) for k in ("errors", "blockers", "review", "warnings")}})
+        assumptions += [a for a in d.get("assumptions", []) if a not in assumptions]
+        if RANK.get(d.get("status"), 0) > RANK[worst]:
+            worst = d["status"]
+        profile = profile or d.get("profile")
+    fl = []
+    for role, p in (files or {}).items():
+        if p and Path(p).is_file():
+            fl.append({"vai_tro": role, "path": str(p), "sha256": sha256(p), "byte": Path(p).stat().st_size})
+    out = {"tool": "stv.manifest", "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "status": worst, "profile": profile, "units": units, "files": fl, "reports": items,
+           "assumptions": assumptions}
+    if note:
+        out["ghi_chu"] = note
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=2)
+    return out

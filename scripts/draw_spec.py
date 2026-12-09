@@ -584,8 +584,9 @@ def expand_parts_list(e, meta, scale):
 
 
 def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=False, version=None, report_path=None,
-        session=None):
-    """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD)."""
+        session=None, preview=False):
+    """session: ComSession đang mở để tái dùng (không có thì tự mở phiên riêng khi cần AutoCAD).
+    preview: ghi thêm ảnh xem trước <out>.xem_truoc.png (khổ theo khung)."""
     spec = specmod.load(spec_path)
     rep = specmod.validate(spec, spec_path=spec_path)
     rep.tool = "stv.draw_spec"
@@ -618,6 +619,8 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
             rep.metrics["dxf_trung_gian"] = str(dxf)
         else:
             w.save(out)
+        if preview:
+            _preview(w.doc, out, rep)
     elif backend == "com":
         with _session(session, version, attach) as s:
             w = ComWriter(s, units, grp, extra, scale)
@@ -626,6 +629,9 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
             render(spec, w, rep)
             w.save(out)
             s.close_doc(w.doc)
+            if preview:
+                from lib import dwg_doc
+                _preview(dwg_doc.load(out, s)[0], out, rep)
     else:
         raise SystemExit(f"backend chưa hỗ trợ: {backend} (MCP sẽ thêm khi có danh sách tool nodal-acad)")
     rep.check("file_ra", out.is_file() and out.stat().st_size > 0, f"{out}")
@@ -633,6 +639,15 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
     if report_path:
         rep.write(report_path)
     return rep
+
+
+def _preview(doc, out, rep):
+    from lib import preview as pv
+    try:
+        info = pv.render(doc, png=Path(out).with_name(Path(out).stem + ".xem_truoc.png"))
+        rep.metrics["xem_truoc"] = info["png"]
+    except Exception as exc:          # ảnh xem trước không được làm hỏng kết quả vẽ
+        rep.check("xem_truoc", False, f"không tạo được ảnh xem trước: {exc}", "thong_tin")
 
 
 def _session(session, version, attach):
@@ -654,8 +669,17 @@ def main(argv=None):
     ap.add_argument("--attach", action="store_true", help="Gắn vào phiên AutoCAD đang mở thay vì mở phiên riêng")
     ap.add_argument("--dry-run", action="store_true", help="Chỉ kiểm spec và in thiết lập, không vẽ")
     ap.add_argument("--report")
+    ap.add_argument("--khong-xem-truoc", action="store_true", help="Không ghi ảnh <out>.xem_truoc.png")
     a = ap.parse_args(argv)
-    rep = run(a.spec, a.out, a.backend, a.nhom_net, a.dry_run, a.attach, a.version, a.report)
+    rep = run(a.spec, a.out, a.backend, a.nhom_net, a.dry_run, a.attach, a.version, a.report,
+              preview=not a.khong_xem_truoc)
+    if a.out and not a.dry_run and rep.status not in ("fail", "blocked"):
+        from lib.report import manifest
+        o = Path(a.out)
+        manifest(o.with_name(o.stem + ".manifest.json"), [rep],
+                 {"spec": a.spec, "ban_ve": a.out, "dxf_trung_gian": rep.metrics.get("dxf_trung_gian"),
+                  "xem_truoc": rep.metrics.get("xem_truoc"), "bao_cao": a.report},
+                 units=specmod.load(a.spec)["metadata"].get("units"))
     print(rep.summary())
     return 0 if rep.status in ("pass", "pass_with_warnings") else 1
 

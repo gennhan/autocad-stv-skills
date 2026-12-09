@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Kiểm cấu trúc DWG (chỉ đọc) qua AutoCAD COM, phiên riêng; đối chiếu với thiết lập TCVN (data/tcvn_cad.json).
+"""Kiểm cấu trúc DWG (chỉ đọc) qua AutoCAD COM, phiên riêng; đối chiếu với thiết lập TCVN (data/tcvn_cad.json) và
+(tùy chọn) với yêu cầu của spec/profile: đơn vị, layer bắt buộc, loại entity bị cấm (geometry-only).
 
   py -3.14 scripts/inspect_dwg.py --dwg outputs/mau.dwg --report outputs/mau_inspect.json [--kho-giay A3]
-"""
+  py -3.14 scripts/inspect_dwg.py --dwg ra.dwg --spec ra.spec.json          # lấy units, required_layers, cấm từ spec
+  py -3.14 scripts/inspect_dwg.py --dwg ra.dwg --chi-hinh-hoc --don-vi mm --layer-bat-buoc "Net dam,Duong tam"
+Ngoài ra kiểm: số entity mỗi layout, đối tượng nằm xa vùng chính, chữ có ký tự thay thế (?, U+FFFD), khối 3D."""
 import argparse
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -14,6 +18,13 @@ from lib.acad_link import ComSession, com_retry  # noqa: E402
 from lib.report import Report  # noqa: E402
 
 INSUNITS = {0: "unitless", 1: "in", 2: "ft", 4: "mm", 5: "cm", 6: "m"}
+ANNOT_ACAD = ("Text", "MText", "Dimension", "Leader", "MLeader", "Tolerance", "Table", "Fcf")
+SOLID = ("AcDb3dSolid", "AcDbRegion", "AcDbBody")
+BAD_GLYPH = re.compile(r"\?{2,}|\ufffd")
+SPEC_TO_ACAD = {"text": "AcDbText", "mtext": "AcDbMText", "linear_dimension": "Dimension", "aligned_dimension":
+                "AlignedDimension", "radial_dimension": "RadialDimension", "diameter_dimension": "DiametricDimension",
+                "angular_dimension": "AngularDimension", "mleader": "MLeader", "balloon": "MLeader", "gdt": "Fcf",
+                "hatch": "Hatch", "spline": "Spline", "ellipse": "Ellipse", "solid3d": "3dSolid"}
 
 
 def collect(doc):
@@ -32,12 +43,28 @@ def collect(doc):
         styles[s.Name] = {"font_file": s.fontFile, "typeface": face, "nghieng": italic or abs(s.ObliqueAngle) > 1e-9}
     dimstyles = [doc.DimStyles.Item(i).Name for i in range(doc.DimStyles.Count)]
     by_type, by_layer, dims = Counter(), Counter(), []
+    boxes, bad_text, solids = [], [], []
     ms = doc.ModelSpace
     for i in range(com_retry(lambda: ms.Count)):
         e = com_retry(lambda i=i: ms.Item(i))
         t = e.ObjectName
         by_type[t] += 1
         by_layer[e.Layer] += 1
+        try:
+            lo, hi = e.GetBoundingBox()
+            boxes.append((t, e.Handle, lo[0], lo[1], hi[0], hi[1]))
+        except Exception:
+            pass
+        if t in ("AcDbText", "AcDbMText"):
+            s = e.TextString
+            if BAD_GLYPH.search(s or ""):
+                bad_text.append({"handle": e.Handle, "chu": s[:60]})
+        if t in SOLID:
+            try:
+                vol = round(e.Volume, 6) if t == "AcDb3dSolid" else None
+            except Exception:
+                vol = None
+            solids.append({"handle": e.Handle, "loai": t, "the_tich": vol, "layer": e.Layer})
         if "Dimension" in t:
             try:
                 meas = round(e.Measurement, 6)
@@ -52,8 +79,50 @@ def collect(doc):
                          "override": e.TextOverride, "layer": e.Layer})
     sysvars = {k: doc.GetVariable(k) for k in ("INSUNITS", "LTSCALE", "DIMSTYLE", "DIMDSEP", "DIMTXT", "DIMASZ",
                                                  "DIMEXE", "DIMEXO", "DIMGAP", "DIMTAD", "DIMBLK", "DIMTXSTY")}
+    lays = {}
+    for i in range(doc.Layouts.Count):
+        lay = com_retry(lambda i=i: doc.Layouts.Item(i))
+        if lay.Name != "Model":
+            lays[lay.Name] = com_retry(lambda lay=lay: lay.Block.Count)
     return {"layers": layers, "text_styles": styles, "dim_styles": dimstyles, "entities_by_type": dict(by_type),
-            "entities_by_layer": dict(by_layer), "dimensions": dims, "sysvars": sysvars}
+            "entities_by_layer": dict(by_layer), "dimensions": dims, "sysvars": sysvars, "layouts": lays,
+            "chu_ky_tu_loi": bad_text, "khoi_3d": solids, "doi_tuong_xa": outliers(boxes)}
+
+
+def outliers(boxes, factor=10.0):
+    """Đối tượng có tâm nằm xa vùng chính: ngoài hộp của 90 % tâm ở giữa, nới rộng factor × cỡ hộp đó."""
+    if len(boxes) < 5:
+        return []
+    cx = sorted((b[2] + b[4]) / 2 for b in boxes)
+    cy = sorted((b[3] + b[5]) / 2 for b in boxes)
+    n = len(cx)
+    lo, hi = int(0.05 * n), max(int(0.95 * n) - 1, 0)
+    x0, x1, y0, y1 = cx[lo], cx[hi], cy[lo], cy[hi]
+    size = max(x1 - x0, y1 - y0, 1.0)
+    out = []
+    for t, h, a, b, c, d in boxes:
+        mx, my = (a + c) / 2, (b + d) / 2
+        if mx < x0 - factor * size or mx > x1 + factor * size or my < y0 - factor * size or my > y1 + factor * size:
+            out.append({"loai": t, "handle": h, "tam": [round(mx, 3), round(my, 3)]})
+    return out
+
+
+def check_requirements(info, rep, units=None, required=(), geometry_only=False, forbidden=()):
+    """Yêu cầu của spec/profile (kế thừa inspect_dwg_output của repo tham khảo)."""
+    if units:
+        got = INSUNITS.get(info["sysvars"]["INSUNITS"], str(info["sysvars"]["INSUNITS"]))
+        rep.check("don_vi_mong_doi", got == units, f"INSUNITS = {got}, cần {units}")
+    for name in required:
+        n = info["entities_by_layer"].get(name, 0)
+        rep.check(f"layer_bat_buoc:{name}", name in info["layers"] and n > 0,
+                  f"layer {name}: {'không có' if name not in info['layers'] else 'rỗng'}")
+    if geometry_only:
+        bad = {t: n for t, n in info["entities_by_type"].items() if any(a in t for a in ANNOT_ACAD)}
+        rep.check("chi_hinh_hoc", not bad, f"bản vẽ chỉ hình học nhưng có chú thích: {bad}")
+    for t in forbidden:
+        acad = SPEC_TO_ACAD.get(t, t)
+        bad = {k: n for k, n in info["entities_by_type"].items() if acad.lower() in k.lower()}
+        rep.check(f"cam:{t}", not bad, f"loại bị cấm có trong bản vẽ: {bad}")
 
 
 def compare(info, group, rep):
@@ -86,6 +155,10 @@ def compare(info, group, rep):
         rep.check("chu_nghieng", ts["nghieng"], f"kiểu chữ {t['text_style']['ten']} đang đứng (cần nghiêng)", "canh_bao")
     over = [d for d in info["dimensions"] if d["override"] and "<>" not in d["override"]]
     rep.check("kich_thuoc_override", not over, f"{len(over)} kích thước ghi đè chữ (mất trị số đo)", "canh_bao")
+    rep.check("chu_ky_tu_loi", not info["chu_ky_tu_loi"], f"{len(info['chu_ky_tu_loi'])} chữ có ký tự thay thế "
+              f"(font thiếu glyph?): {info['chu_ky_tu_loi'][:3]}", "canh_bao")
+    rep.check("doi_tuong_xa", not info["doi_tuong_xa"], f"{len(info['doi_tuong_xa'])} đối tượng nằm rất xa vùng "
+              f"chính (ZOOM EXTENTS sẽ thu nhỏ bản vẽ): {info['doi_tuong_xa'][:3]}", "canh_bao")
 
 
 def main(argv=None):
@@ -96,6 +169,11 @@ def main(argv=None):
     ap.add_argument("--nhom-net", choices=["0.5", "0.7"])
     ap.add_argument("--version")
     ap.add_argument("--attach", action="store_true")
+    ap.add_argument("--spec", help="Spec của bản vẽ: lấy units, validation.required_layers, forbidden_entity_types, "
+                                   "profile geometry-only")
+    ap.add_argument("--don-vi", choices=sorted(set(INSUNITS.values())), help="Đơn vị mong đợi")
+    ap.add_argument("--layer-bat-buoc", default="", help="Danh sách layer phải có entity, cách nhau dấu phẩy")
+    ap.add_argument("--chi-hinh-hoc", action="store_true", help="Cấm chữ, kích thước, leader, dung sai, bảng")
     a = ap.parse_args(argv)
     rep = Report("stv.inspect_dwg", inputs=[a.dwg])
     with ComSession(version=a.version, attach=a.attach) as s:
@@ -106,6 +184,17 @@ def main(argv=None):
     is_template = Path(a.dwg).suffix.lower() == ".dwt"
     rep.check("co_entity", sum(info["entities_by_type"].values()) > 0 or is_template, "ModelSpace rỗng")
     compare(info, config.line_group(a.kho_giay, a.nhom_net), rep)
+    units, req, forb, geo = a.don_vi, [x.strip() for x in a.layer_bat_buoc.split(",") if x.strip()], [], a.chi_hinh_hoc
+    if a.spec:
+        from lib import spec as specmod
+        sp = specmod.load(a.spec)
+        units = units or sp["metadata"].get("units")
+        req += sp["validation"].get("required_layers", [])
+        forb = sp["validation"].get("forbidden_entity_types", [])
+        geo = geo or sp["metadata"].get("profile") == "geometry-only"
+        rep.profile = sp["metadata"].get("profile")
+        rep.add_input(a.spec)
+    check_requirements(info, rep, units, req, geo, forb)
     rep.metrics = info
     if a.report:
         rep.write(a.report)

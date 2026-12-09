@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 1.1.0-loB – 09/12/2026 (GĐ7 lô B: nghiệm thu chung)
+- `lib/preview.py` + `scripts/xem_truoc.py`: ảnh xem trước PNG/PDF khổ cố định (khổ theo khung A0–A4 trong bản vẽ, đúng tỷ lệ 1:k; không có khung thì khổ chỉ định, vừa lề 10 mm), in đen hoặc giữ màu, audit DXF; trả phép đổi model → pixel. `draw_spec` (CLI), W1, W2 tự ghi `<out>.xem_truoc.png`.
+- `image/compare.py` + `scripts/so_chong_hinh.py`: chồng hình nguồn (ảnh/PDF) ↔ CAD (DXF/DWG/PNG) đăng ký bằng ≥ 4 điểm neo (homography RANSAC từng view, `source_roi`), điểm neo theo tọa độ bản vẽ hoặc pixel, tự dò 4 góc khung khi không có neo; ảnh cạnh nhau, chồng hình, sai khác, mặt nạ thiếu/thừa; khoảng cách nét CAD → mực nguồn (trung vị, p95, px và mm giấy), tỷ lệ trong ngưỡng 0,25/0,5/1 mm, độ phủ nguồn. `image/verify` thêm p95.
+- `inspect_dwg.py`: `--spec`, `--don-vi`, `--layer-bat-buoc`, `--chi-hinh-hoc`; kiểm số entity mỗi layout, đối tượng nằm xa vùng chính, chữ có ký tự thay thế, khối 3D (thể tích).
+- `report.manifest()`: manifest cuối (file + sha256 + vai trò, các báo cáo, giả định, trạng thái nặng nhất). `draw_spec`, `pdf_to_dwg`, `image_to_dwg`, `dwg_copy`, `dwg_to_spec` ghi `*.manifest.json`.
+- 123 test offline (thêm `tests/test_nghiem_thu.py`).
+
 ## Chữ Arial nghiêng – 09/12/2026 (yêu cầu người dùng, gộp vào 1.1.0)
 - Kiểu chữ TCVN đổi sang **Arial nghiêng** (`ariali.ttf`, `data/tcvn_cad.json` → `text_style.nghieng`); không dùng chữ đứng. ezdxf: file font + dữ liệu font mở rộng (họ Arial, cờ nghiêng); COM: `SetFont(…, Italic=True)`. Đã kiểm trên AutoCAD 2027 cả hai backend: `GetFont` trả Arial, nghiêng.
 - `inspect_dwg` và `tcvn_audit` thêm mục `chu_nghieng` (cảnh báo khi kiểu chữ đứng); `tcvn_fix` đặt lại kiểu TCVN thành nghiêng. Đo bề rộng chữ (co chữ vừa ô khung tên) theo metric `ariali.ttf`.

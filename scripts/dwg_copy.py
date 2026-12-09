@@ -123,6 +123,9 @@ def main(argv=None):
     ap.add_argument("--attach", action="store_true", help="Dùng phiên AutoCAD đang mở (chỉ khi người dùng yêu cầu)")
     a = ap.parse_args(argv)
     rep = run(a.src, a.out, a.chi_model, a.report, a.version, a.attach)
+    from lib.report import manifest
+    o = Path(rep.metrics["file_ra"])
+    manifest(o.with_name(o.stem + ".manifest.json"), [rep], {"nguon": a.src, "ban_sao": str(o), "bao_cao": a.report})
     print(rep.summary())
     print("Đã chép:", rep.metrics["da_chep"], "→", rep.metrics["file_ra"])
     return 0 if rep.status in ("pass", "pass_with_warnings") else 1

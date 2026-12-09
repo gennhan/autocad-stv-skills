@@ -1,0 +1,42 @@
+{
+  "_ghi_chu": "W3 – rà soát và sửa DWG có sẵn theo TCVN. Quy tắc gợi ý layer TCVN cho layer cũ (theo thứ tự: tên → nội dung → kiểu nét → bề rộng nét). Tên so khớp không dấu, không phân biệt hoa thường, bỏ khoảng trắng/gạch. Sửa ở đây hoặc dùng --anh-xa <file.json> để ghi đè từng layer.",
+  "phien_ban": "1.0",
+  "giu_nguyen": ["0", "Defpoints"],
+  "theo_ten": [
+    {"mau": "^(netdam|liendam|ld|dam|visible.*|object.*|coban|db|dbao|duongbao|contour|outline|1)$", "layer": "Net dam"},
+    {"mau": "^(netmanh|lienmanh|lm|manh|thin|duongmanh|lmanh|duong_manh)$", "layer": "Net manh"},
+    {"mau": "(khuat|hidden|dash|ntkhuat|hid)", "layer": "Net khuat"},
+    {"mau": "(duongtam|tam|center|centre|truc|axis|cl)$", "layer": "Duong tam"},
+    {"mau": "(haicham|phantom|hc)", "layer": "Net hai cham"},
+    {"mau": "(kichthuoc|kthuoc|^kt$|dim|dimension)", "layer": "Kich thuoc"},
+    {"mau": "(matcat|hatch|gach|section)", "layer": "Mat cat"},
+    {"mau": "(^chu$|text|ghichu|note|^t$)", "layer": "Chu"},
+    {"mau": "(khung|border|frame|sheet|titleblock|khungten)", "layer": "Khung ten"}
+  ],
+  "theo_noi_dung": {
+    "_ghi_chu": "≥ 60 % số đối tượng của layer thuộc nhóm",
+    "Kich thuoc": ["DIMENSION", "ARC_DIMENSION", "LEADER", "TOLERANCE"],
+    "Chu": ["TEXT", "MTEXT", "MULTILEADER", "ATTDEF"],
+    "Mat cat": ["HATCH"]
+  },
+  "theo_kieu_net": [
+    {"mau": "(HIDDEN|DASHED|ISO02|ACAD_ISO02|DASH$)", "layer": "Net khuat"},
+    {"mau": "(CENTER|ISO04|ISO10|DASHDOT|CHAIN|LONG_DASH_DOT)", "layer": "Duong tam"},
+    {"mau": "(PHANTOM|ISO05|DIVIDE|DASHDOTDOT)", "layer": "Net hai cham"}
+  ],
+  "net_dam_tu_mm": 0.4,
+  "_kn": "[KN] layer không khớp tên/nội dung/kiểu nét: bề rộng nét ≥ 0,4 mm → Net dam, nhỏ hơn → Net manh; bề rộng mặc định → Net dam nếu phần lớn là đường bao (LINE/ARC/CIRCLE/POLYLINE). Gợi ý loại này đánh dấu 'suy_doan' và cần duyệt.",
+  "chu_shx_khong_unicode": ["txt", "romans", "romant", "romanc", "romand", "simplex", "isocp", "isoct", "gothic", "italic", "monotxt", "vnsimli", "vnhelv", "vnroman", "vnital"],
+  "day_kho_chu": [1.8, 2.5, 3.5, 5, 7, 10, 14, 20],
+  "chu_toi_thieu_mm": 2.5,
+  "c10_tu_kiem": {
+    "A1": "Khổ giấy dãy A; A4 đứng, A3–A0 ngang (theo khung tìm thấy)",
+    "A2": "Lề khung 20/5 và khung tên đúng kích thước mẫu",
+    "A3": "Khung tên đủ ô: tên, ký hiệu, vật liệu, tỷ lệ, tờ/số tờ, người lập/kiểm",
+    "A5": "Tỷ lệ thuộc dãy chuẩn",
+    "A6": "Nét đậm/mảnh tỉ lệ 2:1; chữ ≥ 2,5 mm (trên giấy); chữ tiếng Việt Unicode",
+    "C5": "Mũi tên kín 30° (block _TCVN30), chữ số trên đường kích thước (DIMTAD)",
+    "C6": "Kích thước ghi đè chữ phải gạch dưới",
+    "D7": "Dấu thập phân là dấu phẩy (DIMDSEP)"
+  }
+}

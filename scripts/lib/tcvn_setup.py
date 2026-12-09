@@ -68,7 +68,8 @@ def layer_rows(group, extra_layers=()):
 
 # ---------------------------------------------------------------- ezdxf
 
-def setup_dxf(doc, group, extra_layers=(), scale=1.0):
+def setup_dxf(doc, group, extra_layers=(), scale=1.0, force=False):
+    """force=True: kiểu chữ và dimstyle tên TCVN đã có sẵn (bản vẽ cũ) cũng được đặt lại theo TCVN."""
     t = config.tcvn_cad()
     v = style_values(group)
     for name, d in t["linetypes"].items():
@@ -83,6 +84,11 @@ def setup_dxf(doc, group, extra_layers=(), scale=1.0):
     ts = t["text_style"]
     if ts["ten"] not in doc.styles:
         doc.styles.add(ts["ten"], font=text_font()["font_file"])
+    elif force:
+        st = doc.styles.get(ts["ten"])
+        st.dxf.font = text_font()["font_file"]
+        st.dxf.bigfont = ""
+        st.dxf.height = 0.0
     ds = t["dim_style"]
     if ds["mui_ten_block"] not in doc.blocks:
         blk = doc.blocks.new(ds["mui_ten_block"])
@@ -94,6 +100,11 @@ def setup_dxf(doc, group, extra_layers=(), scale=1.0):
                "dimclrd": 0, "dimclre": 0, "dimclrt": 0}
     if ds["ten"] not in doc.dimstyles:
         dim = doc.dimstyles.new(ds["ten"], dxfattribs=dimvars | {"dimtxsty": ts["ten"]})
+        dim.set_arrows(blk=ds["mui_ten_block"])
+    elif force:
+        dim = doc.dimstyles.get(ds["ten"])
+        for kk, val in (dimvars | {"dimtxsty": ts["ten"]}).items():
+            dim.dxf.set(kk, val)
         dim.set_arrows(blk=ds["mui_ten_block"])
     # Biến kích thước hiện hành nằm ở header, không tự lấy theo $DIMSTYLE: ghi khớp để kích thước vẽ thêm
     # trong AutoCAD không bị "override" so với style TCVN.

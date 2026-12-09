@@ -1,6 +1,6 @@
 ---
 name: autocad-stv
-description: AutoCAD STV Skills – dựng và chuẩn hóa bản vẽ AutoCAD (DWG/DXF) theo TCVN cho cơ khí. Vẽ bản vẽ 2D từ đặc tả JSON (spec stv.dwg), tạo template/layer/nét/kiểu chữ/kiểu kích thước TCVN (mũi tên 30°, dấu phẩy thập phân), kiểm cấu trúc DWG, giải mã chữ TCVN3 (.VnTime, VN*.SHX) sang Unicode; dựng lại DWG từ PDF vector (nét theo layer TCVN, kích thước DIMENSION thật, tự kiểm chồng hình); đang mở rộng sang ảnh/scan và rà soát – sửa DWG có sẵn theo TCVN. Điều khiển AutoCAD qua nodal-acad MCP hoặc COM (pywin32) trên phiên riêng. Dùng khi người dùng nói tới AutoCAD, DWG, DXF, vẽ lại bản vẽ, PDF to DWG, redraw, image to CAD, layer TCVN, dimstyle, khung tên, template .dwt. Không dùng cho mô hình 3D Inventor/SolidWorks (dùng skill của phần mềm đó).
+description: AutoCAD STV Skills – dựng và chuẩn hóa bản vẽ AutoCAD (DWG/DXF) theo TCVN cho cơ khí. Vẽ bản vẽ 2D từ đặc tả JSON (spec stv.dwg), tạo template/layer/nét/kiểu chữ/kiểu kích thước TCVN (mũi tên 30°, dấu phẩy thập phân), kiểm cấu trúc DWG, giải mã chữ TCVN3 (.VnTime, VN*.SHX) sang Unicode; dựng lại DWG từ PDF vector (nét theo layer TCVN, kích thước DIMENSION thật, tự kiểm chồng hình); rà soát – sửa DWG có sẵn theo TCVN (chuyển chữ TCVN3, layer, dimstyle, dọn dẹp); đang mở rộng sang ảnh/scan. Điều khiển AutoCAD qua nodal-acad MCP hoặc COM (pywin32) trên phiên riêng. Dùng khi người dùng nói tới AutoCAD, DWG, DXF, vẽ lại bản vẽ, PDF to DWG, redraw, image to CAD, layer TCVN, dimstyle, khung tên, template .dwt. Không dùng cho mô hình 3D Inventor/SolidWorks (dùng skill của phần mềm đó).
 ---
 
 # AutoCAD STV Skills
@@ -25,7 +25,7 @@ Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thư�
 | Tạo template / áp layer, nét, dimstyle TCVN | `tcvn_setup.py` | Dùng được |
 | Kiểm cấu trúc một DWG | `inspect_dwg.py` | Dùng được |
 | Dựng DWG từ PDF vector | W1 – `pdf_to_dwg.py` | Dùng được (GĐ2). Đọc `references/W1_pdf-vector-sang-dwg.md` |
-| Rà soát – sửa DWG có sẵn theo TCVN, chuyển chữ TCVN3 | W3 | Đang xây (GĐ4); `lib/tcvn3.py` đã có |
+| Rà soát – sửa DWG có sẵn theo TCVN, chuyển chữ TCVN3 | W3 – `tcvn_audit.py`, `tcvn_fix.py` | Dùng được (GĐ4). Đọc `references/W3_chuan-hoa-dwg-tcvn.md` |
 | Dựng DWG từ ảnh/scan | W2 | Đang xây (GĐ5) |
 
 Luồng chưa xong: nói rõ với người dùng, không tự chế quy trình thay thế âm thầm.
@@ -41,6 +41,8 @@ scripts/tcvn_setup.py --out STV_TCVN_A3.dwt --kho-giay A3 --com    # template TC
 scripts/tcvn_setup.py --out STV_A3.dwt --kho-giay A3 --khung --com # template có khung + khung tên mẫu cơ quan
 scripts/tcvn_setup.py --in cu.dwg --out cu_tcvn.dwg --com          # áp thiết lập vào bản sao
 scripts/inspect_dwg.py --dwg ra.dwg --kho-giay A3 --report i.json
+scripts/tcvn_audit.py --in cu.dwg                                   # W3: rà soát (chỉ đọc) + hồ sơ .md
+scripts/tcvn_fix.py --in cu.dwg --out cu_tcvn.dwg                   # W3: sửa trên bản sao, báo cáo trước/sau
 scripts/stvplot_run.py --dwg ra.dwg --out ra.pdf                   # in PDF bằng STVPlot (khung = block)
 scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bảng kê A4
 scripts/pdf_to_dwg.py --pdf bv.pdf --page 3 --out ra.dwg           # W1: PDF vector → DWG + chồng hình
@@ -64,3 +66,4 @@ Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`sta
 - `references/W1_pdf-vector-sang-dwg.md` – luồng PDF vector → DWG.
 - `references/R5_khung-ban-ve-mau.md` – khung A0–A4, khung tên có thuộc tính, cập nhật khi cơ quan đổi mẫu.
 - `references/W4_ve-tu-dong-tu-spec.md` – entity GĐ3, bảng kê, in STVPlot.
+- `references/W3_chuan-hoa-dwg-tcvn.md` – rà soát và sửa DWG có sẵn theo TCVN.

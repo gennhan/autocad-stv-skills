@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 0.4.0 – 09/12/2026 (GĐ4: W3 rà soát – sửa DWG theo TCVN)
+- `lib/dwg_doc.py`: đọc/ghi DWG qua AutoCAD (bản sao → DXF tạm, tên tạm riêng mỗi lần) + ezdxf.
+- `lib/tcvn_audit.py` + `scripts/tcvn_audit.py`: rà soát đơn vị, layer (gợi ý ánh xạ theo tên/nội dung/kiểu nét/bề rộng – `data/w3_tcvn.json`), ByLayer, chữ (font SHX, TCVN3, rỗng, cỡ nhỏ), dimstyle (dấu phẩy, mũi tên 30°, DIMTAD, ghi đè), nét dài 0/trùng, khung (block, polyline, 4 LINE rời, khung trong 20/5; chọn khổ khớp nhất), mục dọn được, C10 A1/A2/A3/A5/A6/C5/C6/D7; hồ sơ Markdown.
+- `lib/tcvn_fix.py` + `scripts/tcvn_fix.py`: sửa trên bản sao theo bước (don_vi, thiet_lap, layer, bylayer, chu, kich_thuoc, don_dep; don_block tùy chọn); gợi ý suy đoán chỉ áp khi `--ap-dung-suy-doan`; đọc lại file kết quả và rà soát sau; ezdxf audit sau sửa.
+- `tcvn_setup.setup_dxf(force=True)`: đặt lại kiểu chữ/dimstyle "TCVN" có sẵn.
+- `samples/tao_dxf_can_sua.py` (bản vẽ lỗi tổng hợp); 77 test offline (thêm `tests/test_w3.py`).
+
 ## 0.3.0 – 09/12/2026 (GĐ3 lô 2: ký hiệu, bảng kê, STVPlot)
 - Font kiểu chữ TCVN: **Arial** (theo người dùng), bỏ ưu tiên TCVN 7284.
 - Spec + `draw_spec` (ezdxf và COM): `hatch`, `spline`, `ellipse`, `mleader`, `balloon`, `roughness` (block `STV_NHAM`, `STV_NHAM_CAT`, `STV_NHAM_KHONG` có thuộc tính RA, B03), `gdt` (TOLERANCE + LEADER, B01), `parts_list` (bảng kê trên khung tên, C09 §6.2); text `align`; `metadata.khung` dạng danh sách.

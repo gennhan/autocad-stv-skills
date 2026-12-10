@@ -90,3 +90,14 @@ def test_w2_sheet_on_grey_table_finds_inner_frame():
     ("Tê sè", True), ("Mét c¸i b¸nh xe", True), ("Chi tiÕt", True)])
 def test_tcvn3_latin1_only_unicode_sentence(text, want):
     assert tcvn3.looks_tcvn3(text) is want
+
+
+@pytest.mark.parametrize("raw,font,want", [
+    ("VIÖN Tù §éNG HãA KTQS", "TT312t00", "VIỆN TỰ ĐỘNG HÓA KTQS"),     # font Type3 không cho biết là font H
+    ("HÖ THèNG THñY LùC", "TT1t0", "HỆ THỐNG THỦY LỰC"),
+    ("DÇM Vµ", "TT1t0", "DẦM VÀ"),
+    ("VIÖN Tù §éNG HãA KTQS", "VnArialNarrowH", "VIỆN TỰ ĐỘNG HÓA KTQS"),
+    ("Vá bäc", "TT1t0", "Vỏ bọc"), ("ThÐp C45", "", "Thép C45"), ("Chi tiÕt GLLADS-M3", "TT1t0", "Chi tiết GLLADS-M3")])
+def test_tcvn3_uppercase_line_type3_font(raw, font, want):
+    """Cả dòng gõ chữ hoa ASCII → font H, kể cả từ chỉ có một chữ ASCII ("Tù", "Vµ") – lỗi tìm ra khi so bản 1.1.5."""
+    assert tcvn3.decode(raw, font) == want

@@ -4,7 +4,7 @@
 [![Giấy phép](https://img.shields.io/github/license/gennhan/autocad-stv-skills?label=gi%E1%BA%A5y%20ph%C3%A9p)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![AutoCAD](https://img.shields.io/badge/AutoCAD-2027-E51050)
-![Test](https://img.shields.io/badge/test%20offline-198%20%C4%91%E1%BA%A1t-2EA44F)
+![Test](https://img.shields.io/badge/test%20offline-205%20%C4%91%E1%BA%A1t-2EA44F)
 ![Agent Skills](https://img.shields.io/badge/Agent%20Skills-Claude%20Code%20%C2%B7%20Antigravity%20%C2%B7%20Codex-6E56CF)
 
 **Skill cho agent AI để dựng, vẽ, sao chép và chuẩn hóa bản vẽ cơ khí 2D trong AutoCAD theo TCVN.**
@@ -345,7 +345,7 @@ AutoCAD-STV-Skills/
 
 | Bộ | Quy mô | Chạy |
 |---|---|---|
-| Test offline | 198 test, 18 file (không cần AutoCAD) | `py -3.14 -X utf8 -m pytest -q tests` |
+| Test offline | 205 test, 18 file (không cần AutoCAD) | `py -3.14 -X utf8 -m pytest -q tests` |
 | Câu kích hoạt | 26 câu nên/không nên gọi skill | `run_eval.py` của skill-creator |
 | Câu chọn luồng | 19 câu kèm luồng và script phải gọi đầu tiên | Chấm theo lệnh đầu tiên agent chạy |
 | Tình huống eval | 9 tình huống: W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template | `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (chạy model thật, có tính phí) |
@@ -374,7 +374,8 @@ Danh sách đầy đủ: [HUONG-DAN-SU-DUNG.md §7](HUONG-DAN-SU-DUNG.md#7-giớ
 
 | Phiên bản | Ngày | Nội dung chính |
 |---|---|---|
-| [1.1.5](CHANGELOG.md) | 10/12/2026 | Sửa 4 lỗi tìm ra ở kịch bản test nâng cao: chuỗi kích thước liền nhau (W1), đuôi sai lệch "0", ảnh chụp trên nền xám (W2), nhận nhầm TCVN3 |
+| [1.1.6](CHANGELOG.md) | 10/12/2026 | Chữ in hoa font H trong PDF font Type3 ("VIỆN TỰ ĐỘNG…"), sửa đúng 224 đoạn chữ trên bộ XCH37 |
+| 1.1.5 | 10/12/2026 | Sửa 4 lỗi tìm ra ở kịch bản test nâng cao: chuỗi kích thước liền nhau (W1), đuôi sai lệch "0", ảnh chụp trên nền xám (W2), nhận nhầm TCVN3 |
 | 1.1.4 | 10/12/2026 | Sửa 4 lỗi tìm ra khi chạy kịch bản test 38 ca trên AutoCAD: COM bận khi gán thuộc tính, xem trước thiếu khung dung sai hình học, PDF xem trước phóng to, định dạng dung sai ở backend COM |
 | 1.1.3 | 10/12/2026 | Tự kiểm nguồn không đổi, ghi đổi profile, W3 kiểm hình trong khung, `kiem_moi_truong.py`, duyệt theo độ tin cậy |
 | 1.1.2 | 10/12/2026 | W2 tự do dò đường tròn mặc định, giữ nét 1 px; chồng hình có sàn 1 px; eval chọn luồng |

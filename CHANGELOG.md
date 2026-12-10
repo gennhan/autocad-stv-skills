@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 1.1.6 – 10/12/2026 (lô K: chữ in hoa font H trong PDF font Type3)
+Lỗi tìm ra khi so bản 1.1.5 với skill gốc (`Test_Skill\so_sanh\SO_SANH_V115.md`).
+- **TCVN3 – chữ in hoa khi không biết font H**: PDF xuất từ Inventor đổi tên font thành Type3 `TT312t00`, nên chỉ đoán được chữ hoa theo từng từ (≥ 2 chữ ASCII hoa) – từ "Tù" chỉ có một chữ ASCII ra "Tự": "VIỆN Tự ĐỘNG HÓA KTQS", "Hệ THỐNG THỦY LỰC", "DẦM Và". Nay xét cả dòng: mọi chữ ASCII của dòng đều hoa (≥ 2 chữ) thì in hoa mọi từ. Từ đứng một mình vẫn cần ≥ 2 chữ ASCII ("Vỏ bọc" giữ nguyên). Trên 12 384 đoạn chữ TCVN3 của 394 trang XCH37: 224 đoạn sửa đúng, không đoạn nào đổi sai.
+- 205 test offline (thêm vào `tests/test_lo_j.py`).
+
 ## 1.1.5 – 10/12/2026 (lô J: sửa lỗi tìm ra ở kịch bản test nâng cao)
 Kịch bản 22 ca độ khó cao (`Test_Skill\kich_ban_nang_cao\`): bản vẽ thật XCH37 (A4…A0, chữ thành nét, sơ đồ), vòng kín DWG → PDF → W1 và ảnh méo → W2, khứ hồi DWG ↔ spec, A1 600 entity, nhiều tờ, tỷ lệ 1:5/2:1, tham số độc hại, TCVN3, ký tự đặc biệt, 10 lần COM liên tiếp.
 - **W1 – chuỗi kích thước liền nhau**: nét mang được tìm cả trong vùng thân mũi tên (đường kích thước AutoCAD dừng ở đáy mũi tên – khoảng cho phép có sẵn nhưng vùng tìm ±0,5 quanh đỉnh không bao giờ chạm tới); hai mũi tên chung đỉnh chĩa ngược chiều thì chỉ nhận nét phía thân. Trước đây "50" lấy hình của "30" (vòng kín N01). Hồi quy trên 4 trang XCH37: số kích thước ghép được và số mục lệch không đổi (11, 35, 3, 240; lệch 0, 0, 0, 28).

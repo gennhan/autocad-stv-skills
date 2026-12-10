@@ -94,13 +94,17 @@ def decode(text, font=""):
         return text
     if font and is_upper_font(font):
         return text.translate(_MAP).upper()
+    # cả dòng gõ chữ hoa ASCII (≥ 2 chữ, không chữ thường nào): font H – kể cả từ chỉ có 1 chữ ASCII như "Tù"
+    # ("VIÖN Tù §éNG HãA KTQS" ở font Type3 TT312t00 không cho biết là font H – trước đây ra "VIỆN Tự ĐỘNG…")
+    line_letters = [c for c in text if c.isascii() and c.isalpha()]
+    upper_line = len(line_letters) >= 2 and all(c.isupper() for c in line_letters)
     words = []
     for raw in re.split(r"(\s+)", text):
         out = raw.translate(_MAP)
         letters = [c for c in raw if c.isascii() and c.isalpha()]
-        if len(letters) >= 2 and all(c.isupper() for c in letters) and out != raw:
+        if (len(letters) >= 2 or (upper_line and letters)) and all(c.isupper() for c in letters) and out != raw:
             # từ gõ chữ hoa ASCII + mã dấu chữ thường => font H (tên font không cho biết).
-            # Cần >= 2 chữ ASCII để không biến "Vỏ" (viết hoa đầu câu) thành "VỎ".
+            # Từ đứng một mình cần >= 2 chữ ASCII để không biến "Vỏ" (viết hoa đầu câu) thành "VỎ".
             out = out.upper()
         words.append(out)
     return "".join(words)

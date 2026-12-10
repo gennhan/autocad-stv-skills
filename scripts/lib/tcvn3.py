@@ -52,6 +52,9 @@ def is_upper_font(font):
 
 _VN_UNICODE = re.compile(r"[ĂăĐđĨĩŨũƠơƯưẠ-ỹ]")
 _COMMON_SYMBOLS = {0xD7, 0xD8}           # × và Ø: gặp thường xuyên trong bản vẽ Unicode (TCVN3 là ì, ỉ)
+# chữ có dấu tiếng Việt nằm sẵn trong Latin-1: câu Unicode như "Ke góc tam giác vuông" chỉ có các chữ này
+_VN_LATIN1 = set("àáâãèéêìíòóôõùúýÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝ")
+_WORD = re.compile(r"[^\W\d_]+")
 
 
 def looks_tcvn3(text):
@@ -73,6 +76,12 @@ def looks_tcvn3(text):
         if 0xC6 <= o <= 0xDE and o in _MAP and o not in _COMMON_SYMBOLS and any(
                 0 <= j < len(s) and s[j].islower() for j in (i - 1, i + 1)):
             return True
+    # mọi ký tự có dấu đều là chữ Việt hợp lệ trong Latin-1 và câu đủ dài (≥ 3 từ): câu TCVN3 dài cỡ này gần như
+    # luôn có ký tự 0xA1–0xBE (ă â ê ô ơ ư đ, à á ả ã ạ…) – coi là Unicode. Câu ngắn vẫn mơ hồ ("Tê sè" = "Tờ số").
+    # Trước đây "Ke góc tam giác vuông" (Unicode) bị nhận là TCVN3 – kịch bản nâng cao N06
+    marks = [c for c in s if ord(c) in _MAP and ord(c) not in (0x2212, 0x03BC)]
+    if marks and all(c in _VN_LATIN1 for c in marks) and len(_WORD.findall(s)) >= 3:
+        return False
     return sum(1 for o in codes if o not in _COMMON_SYMBOLS) >= 2
 
 

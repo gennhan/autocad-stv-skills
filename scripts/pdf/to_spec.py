@@ -20,7 +20,9 @@ from . import views as V
 from .common import parse_scale, scale_str
 
 
-RE_DEV_TAIL = re.compile(r"(\s*[+\-±]\s*\d+(?:[.,]\d+)?)+\s*$")
+# đuôi sai lệch dính vào chữ chính: "+0,02", "-0,1", "±0,05" – và số 0 không dấu của sai lệch trên/dưới bằng 0
+# (AutoCAD in "35" và "0" xếp chồng thành một dòng chữ "35 0" – gặp ở kịch bản nâng cao N01)
+RE_DEV_TAIL = re.compile(r"(\s*[+\-±]\s*\d+(?:[.,]\d+)?|\s+0(?:[.,]0+)?)+\s*$")
 
 
 def _cfg():

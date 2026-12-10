@@ -28,7 +28,7 @@ scripts/tcvn_fix.py   --in ban_ve.dwg --out ban_ve_tcvn.dwg [--anh-xa map.json] 
 | `layer_thuoc_tinh` | Layer TCVN sai bề rộng hoặc kiểu nét theo nhóm nét của khổ | cảnh báo |
 | `layer_0` | Đối tượng ở model/layout nằm trên layer 0 | cảnh báo |
 | `doi_tuong_bylayer` | Màu, kiểu nét, bề rộng gán riêng ở model/layout. Trong block chỉ ghi để biết (`block_bylayer`) | cảnh báo |
-| `chu_font` / `chu_tcvn3` | Kiểu chữ dùng SHX không Unicode; chữ mã TCVN3 (theo font .Vn*/VN*.SHX, mã `\f` trong MTEXT, hoặc ký tự đặc trưng) | cảnh báo |
+| `chu_font` / `chu_tcvn3` | Kiểu chữ dùng SHX không Unicode; chữ mã TCVN3 (theo font .Vn*/VN*.SHX, mã `\f` trong MTEXT, hoặc ký tự đặc trưng). Không biết font: câu ≥ 3 từ mà mọi chữ có dấu đều là chữ Việt Latin-1 (à á â ã è é ê ì í ò ó ô õ ù ú ý) được coi là Unicode – trên 1 091 dòng TCVN3 thật của XCH37 chỉ mất 1 dòng, hết báo nhầm "Ke góc tam giác vuông" (1.1.5) | cảnh báo |
 | `chu_rong` / `chu_co_nho` | Chữ rỗng; chữ cao < 2,5 mm trên giấy (theo tỷ lệ của khung, sai số 5 %) | cảnh báo |
 | `kt_dau_phay`, `kt_mui_ten`, `kt_chu_tren` | Dimstyle đang dùng có DIMDSEP ',' không; có mũi tên `_TCVN30` không; DIMTAD = 1 không | cảnh báo |
 | `kt_ghi_de` | Kích thước ghi đè chữ mà không gạch dưới (C10 C6) | cần duyệt |

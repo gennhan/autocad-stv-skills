@@ -46,11 +46,16 @@ def quality(img):
 
 
 def binarize(img):
-    """Mực = 255. Otsu sau làm mờ nhẹ; ảnh nền tối thì đảo."""
+    """Mực = 255. Otsu sau làm mờ nhẹ; ảnh nền tối thì đảo. Ngưỡng không vượt quá điểm 55 % từ màu giấy xuống màu nét
+    đậm nhất: ảnh chụp tờ giấy trên mặt bàn xám có ba mức (nét, bàn, giấy), Otsu tách bàn khỏi giấy và coi cả mặt bàn
+    là mực (kịch bản nâng cao N02: Otsu 207, bàn 175 → khung nhận nhầm là mép giấy, khổ ra A0)."""
     g = cv2.GaussianBlur(img, (3, 3), 0)
     if g.mean() < 128:
         g = 255 - g
-    _, b = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    t, _ = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    paper, dark = np.percentile(g, 90), np.percentile(g, 0.5)
+    t = min(t, paper - 0.45 * (paper - dark))
+    _, b = cv2.threshold(g, t, 255, cv2.THRESH_BINARY_INV)
     return b
 
 
@@ -61,14 +66,15 @@ def _order(pts):
 
 
 def find_frame(ink):
-    """4 góc (TL, TR, BR, BL) của khung trong: tứ giác lớn nhất có diện tích ≥ 25 % ảnh. None nếu không thấy."""
+    """4 góc (TL, TR, BR, BL) của khung trong: tứ giác lớn nhất có diện tích ≥ 25 % ảnh; nếu trong nó còn một tứ giác
+    chiếm ≥ 60 % (mép giấy bao khung trong – ảnh chụp trên nền tối) thì lấy tứ giác trong cùng. None nếu không thấy."""
     h, w = ink.shape
     closed = cv2.morphologyEx(ink, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     cnts, _ = cv2.findContours(closed, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-    best, area_best = None, 0
+    quads = []
     for c in cnts:
         a = cv2.contourArea(c)
-        if a < 0.25 * w * h or a <= area_best:
+        if a < 0.25 * w * h:
             continue
         approx = cv2.approxPolyDP(c, 0.01 * cv2.arcLength(c, True), True)
         if len(approx) == 4 and cv2.isContourConvex(approx):
@@ -76,8 +82,28 @@ def find_frame(ink):
             x, y, bw, bh = cv2.boundingRect(approx)
             if bw > 0.995 * w and bh > 0.995 * h:
                 continue
-            best, area_best = approx, a
-    return None if best is None else _order(best)
+            quads.append((a, approx))
+    if not quads:
+        return None
+    quads.sort(key=lambda q: -q[0])
+    best_a, best = quads[0]
+
+    def aspect(q):
+        o = _order(q)
+        wq = (np.linalg.norm(o[1] - o[0]) + np.linalg.norm(o[2] - o[3])) / 2
+        hq = (np.linalg.norm(o[3] - o[0]) + np.linalg.norm(o[2] - o[1])) / 2
+        return wq / max(hq, 1.0)
+
+    gap = 0.005 * min(w, h)
+    for a, q in quads[1:]:
+        # khung trong nằm trong mép giấy: nhỏ hơn rõ rệt (không phải viền trong/ngoài của cùng một nét), cùng dáng
+        # (tỉ lệ cạnh lệch ≤ 12 %) và lùi vào ở cả bốn phía. Vùng vẽ phía trên khung tên A4 cũng là tứ giác ≥ 60 %
+        # nhưng chung ba cạnh với khung và khác dáng – không được chọn.
+        if not (0.6 * best_a <= a <= 0.97 * best_a) or abs(math.log(aspect(q) / aspect(best))) > 0.12:
+            continue
+        if all(cv2.pointPolygonTest(best, (float(px), float(py)), True) >= gap for px, py in q.reshape(-1, 2)):
+            best_a, best = a, q
+    return _order(best)
 
 
 def _warp(img, corners, size_px, dst_px):

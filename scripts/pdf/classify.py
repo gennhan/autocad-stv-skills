@@ -650,8 +650,20 @@ def detect_dim_lines(S):
         T, u = a["tip"], a["u"]
         if grid is None:
             continue
-        for p in grid.query(T[0] - 0.5, T[1] - 0.5, T[0] + 0.5, T[1] + 0.5):
+        # [STV] tìm nét mang cả trong vùng thân mũi tên: AutoCAD vẽ đường kích thước dừng ở ĐÁY mũi tên, vùng ±0,5
+        # quanh đỉnh không chạm tới nét (khoảng cho phép "dừng ở đáy" bên dưới vốn có nhưng không bao giờ tới).
+        # Chuỗi kích thước liền nhau: hai mũi tên chung đỉnh, chĩa ngược chiều; nét của kích thước bên cạnh kết thúc
+        # đúng ở đỉnh nhưng nằm phía TRƯỚC – nhận nó thì mũi tên rơi sang đường bên kia, chữ ghép sai cặp (kịch bản
+        # nâng cao N01: "50" lấy hình của "30"). Chỉ khi có mũi tên chung đỉnh mới bỏ nét phía trước; kích thước mũi
+        # tên đặt ngoài vẫn dùng chung nét phía trước như cũ.
+        twin = any(b is not a and float(np.linalg.norm(b["tip"] - T)) <= 0.3 + S.q and float(np.dot(b["u"], u)) < -0.9
+                   for b in S.arrows)
+        Bp = T - u * a["L"]
+        for p in grid.query(min(T[0], Bp[0]) - 0.5, min(T[1], Bp[1]) - 0.5, max(T[0], Bp[0]) + 0.5,
+                            max(T[1], Bp[1]) + 0.5):
             if abs(abs(float(np.dot(p.u, u))) - 1) > 1 - math.cos(math.radians(3)):
+                continue
+            if twin and max(float(np.dot(p.p0 - T, -u)), float(np.dot(p.p1 - T, -u))) < 0.3:
                 continue
             v = T - p.p0
             dist = abs(v[0] * p.u[1] - v[1] * p.u[0])

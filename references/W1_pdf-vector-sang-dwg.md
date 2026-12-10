@@ -74,6 +74,8 @@ Các thuộc tính đi kèm:
 - Số ghi lệch hình thật (pdfparse đánh dấu không khớp) thì ghi đè chữ và đưa vào `needs_review`.
 - Chữ kích thước không ghép được: giữ chữ rời và nét trên layer Kich thuoc, có cảnh báo.
 
+**Chuỗi kích thước liền nhau (1.1.5).** Hai kích thước chung đỉnh mũi tên (40 | 70 | 50 | 30), đường kích thước dừng ở đáy mũi tên (kiểu AutoCAD): nét mang được tìm cả trong vùng thân mũi tên, và khi có mũi tên chung đỉnh chĩa ngược chiều thì chỉ nhận nét phía thân. Trước đây chữ "50" lấy hình của "30" (kịch bản nâng cao N01). Sai lệch trên/dưới bằng 0 in liền với chữ ("35 0") được bỏ khỏi chữ kích thước, giữ trong `tolerance`.
+
 ## Kiểm (tự động trong `pdf_to_dwg.py`)
 | Mục | Cách kiểm | Ngưỡng |
 |---|---|---|

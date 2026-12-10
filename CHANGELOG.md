@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 1.1.5 – 10/12/2026 (lô J: sửa lỗi tìm ra ở kịch bản test nâng cao)
+Kịch bản 22 ca độ khó cao (`Test_Skill\kich_ban_nang_cao\`): bản vẽ thật XCH37 (A4…A0, chữ thành nét, sơ đồ), vòng kín DWG → PDF → W1 và ảnh méo → W2, khứ hồi DWG ↔ spec, A1 600 entity, nhiều tờ, tỷ lệ 1:5/2:1, tham số độc hại, TCVN3, ký tự đặc biệt, 10 lần COM liên tiếp.
+- **W1 – chuỗi kích thước liền nhau**: nét mang được tìm cả trong vùng thân mũi tên (đường kích thước AutoCAD dừng ở đáy mũi tên – khoảng cho phép có sẵn nhưng vùng tìm ±0,5 quanh đỉnh không bao giờ chạm tới); hai mũi tên chung đỉnh chĩa ngược chiều thì chỉ nhận nét phía thân. Trước đây "50" lấy hình của "30" (vòng kín N01). Hồi quy trên 4 trang XCH37: số kích thước ghép được và số mục lệch không đổi (11, 35, 3, 240; lệch 0, 0, 0, 28).
+- **W1 – đuôi sai lệch "0"**: "35 0", "Ø30 0" (số 0 của sai lệch in liền chữ) → chữ "35", "Ø30", sai lệch giữ trong `tolerance`.
+- **W2 – ảnh chụp trên nền xám**: ngưỡng mực không vượt điểm 55 % từ màu giấy xuống nét đậm nhất (Otsu coi mặt bàn là mực); chọn khung trong khi mép giấy bao nó (cùng dáng, lùi vào bốn phía, ≥ 60 %). Ảnh trục bậc A3 chụp nghiêng trên bàn xám trước đây ra A0.
+- **TCVN3 – nhận nhầm câu Unicode**: câu ≥ 3 từ mà mọi chữ có dấu là chữ Việt Latin-1 ("Ke góc tam giác vuông") không còn bị coi là TCVN3; trên 1 091 dòng TCVN3 thật chỉ mất 1.
+- 198 test offline (thêm `tests/test_lo_j.py`).
+
 ## 1.1.4 – 10/12/2026 (lô I: sửa lỗi tìm ra khi chạy kịch bản test trên AutoCAD)
 Kịch bản 38 ca, 8 cấp từ đơn giản đến phức tạp (`Test_Skill\kich_ban\`), chạy trên AutoCAD 2027, tìm ra 4 lỗi:
 - **AutoCAD bận khi gán thuộc tính COM** (`Call was rejected by callee` lúc gán `ScaleFactor` thuộc tính khung tên): phép gán không đi qua `com_retry`. `acad_link.install_setattr_retry()` (gọi khi mở `ComSession`) bọc `CDispatch.__setattr__` để mọi phép gán thử lại khi bận. Chạy lại kịch bản còn gặp kiểu bận thứ hai: GetIDsOfNames thất bại nên win32com báo `AttributeError` (`Add.AddAttribute`, "Property '….TextAlignmentPoint' can not be set") → `com_retry` thử lại cả `AttributeError` (tối đa 20 × 0,3 s; tên sai thật vẫn báo lỗi). Lần chạy thứ ba còn gặp bận ở chỗ đọc thuộc tính/gọi phương thức trực tiếp (`e.ObjectName`, `tb.GetAttributes()`) → bọc cả `CDispatch.__getattr__` (đọc thuộc tính, phương thức trả về cũng thử lại); `ComSession.wait_quiescent()` chờ AutoCAD rảnh sau khi mở/tạo bản vẽ. Hai lượt chạy kịch bản sau đó: 38/38 cả hai.

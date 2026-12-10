@@ -54,6 +54,8 @@ scripts/image_to_dwg.py --anh scan.png --out ra.dxf|.dwg [--trang 3] [--kho A3] 
 
 Script đánh giá: `_Nghien_cuu/gd5/danh_gia_w2.py`.
 
+**Ảnh chụp tờ giấy trên nền tối/xám (1.1.5).** Ngưỡng mực không vượt quá điểm 55 % từ màu giấy xuống màu nét đậm nhất, nên mặt bàn xám không thành mực; nếu trong tứ giác lớn nhất có tứ giác cùng dáng (tỉ lệ cạnh lệch ≤ 12 %), lùi vào ở cả bốn phía, chiếm ≥ 60 % (mép giấy bao khung trong) thì lấy khung trong. Trước đây ảnh trục bậc A3 chụp nghiêng trên bàn xám bị nhận là A0 (kịch bản nâng cao N02).
+
 ## Giới hạn đã biết
 - Chữ không tự OCR (máy không có Tesseract). Agent phải đọc từng ảnh cắt. Chữ đứng có đường kích thước xuyên qua có thể bị cắt thành nhiều vùng hoặc lẫn nét.
 - Chưa dựng DIMENSION, mũi tên, đường dẫn, ký hiệu nhám từ ảnh: chúng còn là nét rời trên layer Net manh.

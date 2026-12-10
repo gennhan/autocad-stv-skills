@@ -7,7 +7,7 @@ khổ chỉ định (mặc định A3, hướng theo tỉ lệ nội dung) và n
 Kế thừa ý tưởng render_dxf_preview của repo tham khảo (NOTICE.md); mã viết lại."""
 from pathlib import Path
 
-from . import khung, tcvn_audit
+from . import khung, preview_gdt, tcvn_audit
 
 
 def _extents(lay):
@@ -72,7 +72,10 @@ def render(doc, png=None, pdf=None, kho=None, dpi=200, mono=True, layout_name="M
                         color_policy=ColorPolicy.BLACK if mono else ColorPolicy.COLOR,
                         lineweight_policy=LineweightPolicy.ABSOLUTE, lineweight_scaling=1.0)
     backend = pymupdf.PyMuPdfBackend()
-    Frontend(RenderContext(doc), backend, config=cfg).draw_layout(pl["layout"], finalize=True)
+    fe = Frontend(RenderContext(doc), backend, config=cfg)
+    fe.draw_layout(pl["layout"], finalize=False)
+    fe.draw_entities(preview_gdt.virtual_entities(doc, pl["layout"]))   # ezdxf không vẽ TOLERANCE
+    backend.finalize()
     W, H = pl["page"]
     m = pl["margin"]
     page = layout.Page(W, H, layout.Units.mm, margins=layout.Margins.all(m))
@@ -82,13 +85,16 @@ def render(doc, png=None, pdf=None, kho=None, dpi=200, mono=True, layout_name="M
     out = {"trang_mm": [W, H], "dpi": dpi, "px_mm": round(dpi / 25.4, 4), "k": pl["k"], "nguon": pl["nguon"],
            "box": [round(v, 4) for v in pl["box"]],
            "audit": {"loi": len(aud.errors), "da_sua": len(aud.fixes)}}
+    # MỘT lần replay cho cả PNG và PDF: replay lần hai trên cùng backend cộng dồn phép biến đổi, PDF ra phóng to
+    # chỉ còn một góc tờ (lỗi tìm ra khi thử kịch bản 10/12/2026)
+    replay = backend.get_replay(page, settings=settings, render_box=rbox)
     if png:
         Path(png).parent.mkdir(parents=True, exist_ok=True)
-        Path(png).write_bytes(backend.get_pixmap_bytes(page, fmt="png", settings=settings, dpi=dpi, render_box=rbox))
+        Path(png).write_bytes(replay.get_pixmap(dpi=dpi).tobytes(output="png"))
         out["png"] = str(png)
     if pdf:
         Path(pdf).parent.mkdir(parents=True, exist_ok=True)
-        Path(pdf).write_bytes(backend.get_pdf_bytes(page, settings=settings, render_box=rbox))
+        Path(pdf).write_bytes(replay.get_pdf_bytes())
         out["pdf"] = str(pdf)
     out["_plan"] = pl
     return out

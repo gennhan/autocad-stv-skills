@@ -212,7 +212,8 @@ class Gen:
             up, lo = float(tl.get("upper", 0)), float(tl.get("lower", 0))
             out += [f"(vla-put-tolerancedisplay {o} {1 if abs(up + lo) < 1e-12 else 2})",
                     f"(vla-put-toleranceupperlimit {o} {bt._num(up)})", f"(vla-put-tolerancelowerlimit {o} {bt._num(-lo)})",
-                    f"(vla-put-toleranceheightscale {o} 0.7)"]
+                    f"(vla-put-toleranceheightscale {o} 0.7)", f"(vla-put-toleranceprecision {o} 3)",
+                    f"(vla-put-tolerancesuppresstrailingzeros {o} :vlax-true)"]
         if e.get("round_to"):
             out.append(f"(vla-put-rounddistance {o} {V(r['round_to'])})")
         if "decimals" in e:

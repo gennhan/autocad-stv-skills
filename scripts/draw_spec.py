@@ -477,6 +477,8 @@ class ComWriter:
             obj.ToleranceUpperLimit = up
             obj.ToleranceLowerLimit = -lo
             obj.ToleranceHeightScale = 0.7
+            obj.TolerancePrecision = 3                  # như backend dxf (dimtdec 3, dimtzin 8): -0,021 và 0,
+            obj.ToleranceSuppressTrailingZeros = True   # không phải -0,0210 và 0,0000
         if e.get("round_to"):
             obj.RoundDistance = float(e["round_to"])
         if "decimals" in e:

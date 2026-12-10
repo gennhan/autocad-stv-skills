@@ -8,7 +8,7 @@ Hai backend:
   phiên đang mở khi được yêu cầu (attach=True), để không đụng bản vẽ người dùng đang làm.
 
 Quy tắc: chỉ thử lại khi AutoCAD báo bận (RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER);
-mọi lỗi khác báo ngay."""
+mọi lỗi khác báo ngay. Phép gán thuộc tính COM cũng được thử lại khi bận (install_setattr_retry)."""
 import json
 import os
 import subprocess
@@ -43,6 +43,52 @@ def _com():
     return pythoncom, pywintypes, win32com.client
 
 
+_setattr_patched = False
+
+
+def _retrying_setattr(orig):
+    """Bọc __setattr__ của đối tượng COM: thuộc tính công khai được gán qua com_retry (AutoCAD bận thì thử lại)."""
+    def __setattr__(self, attr, value):
+        if attr.startswith("_"):
+            return orig(self, attr, value)
+        return com_retry(lambda: orig(self, attr, value))
+    return __setattr__
+
+
+def _retrying_getattr(orig, cdispatch):
+    """Bọc __getattr__ (đọc thuộc tính, lấy phương thức) của đối tượng COM: thử lại khi bận; phương thức trả về
+    được bọc để lời gọi cũng thử lại (lời gọi bị từ chối khi bận chưa được AutoCAD thực hiện nên gọi lại an toàn)."""
+    def __getattr__(self, attr):
+        if attr.startswith("_"):
+            return orig(self, attr)
+        res = com_retry(lambda: orig(self, attr), attr_tries=10)
+        if callable(res) and not isinstance(res, cdispatch):
+            fn = res
+
+            def call(*a, **k):
+                return com_retry(lambda: fn(*a, **k), attr_tries=10)
+            return call
+        return res
+    return __getattr__
+
+
+def install_setattr_retry():
+    """Phép gán, đọc thuộc tính và gọi phương thức COM trực tiếp (`obj.Layer = …`, `e.ObjectName`,
+    `tb.GetAttributes()`) không đi qua com_retry, nên AutoCAD bận lúc đó là lỗi 'Call was rejected by callee' hoặc
+    AttributeError (gặp khi thử kịch bản 10/12/2026). pywin32 không có IMessageFilter để COM tự thử lại, nên bọc
+    __setattr__/__getattr__ của lớp CDispatch (đối tượng gắn muộn – mọi đối tượng AutoCAD ở đây) một lần cho cả
+    tiến trình. Tên bắt đầu bằng '_' (nội bộ pywin32, giao thức Python) không bị bọc."""
+    global _setattr_patched
+    if _setattr_patched:
+        return
+    _com()
+    from win32com.client import dynamic
+    dynamic.CDispatch.__setattr__ = _retrying_setattr(dynamic.CDispatch.__setattr__)
+    # đọc thuộc tính trực tiếp (e.ObjectName, tb.GetAttributes()…) cũng gặp bận – lần chạy kịch bản thứ ba
+    dynamic.CDispatch.__getattr__ = _retrying_getattr(dynamic.CDispatch.__getattr__, dynamic.CDispatch)
+    _setattr_patched = True
+
+
 def is_busy(exc):
     _, pywintypes, _ = _com()
     if not isinstance(exc, pywintypes.com_error):
@@ -53,12 +99,21 @@ def is_busy(exc):
     return hr in BUSY_HRESULTS or scode in BUSY_HRESULTS
 
 
-def com_retry(action, timeout=30.0, delay=0.3):
-    """Gọi action(); thử lại trong `timeout` giây chỉ khi AutoCAD bận."""
+def com_retry(action, timeout=30.0, delay=0.3, attr_tries=20):
+    """Gọi action(); thử lại trong `timeout` giây khi AutoCAD bận. AutoCAD bận còn làm GetIDsOfNames thất bại và
+    win32com đổi thành AttributeError ('Add.AddAttribute', "Property '….TextAlignmentPoint' can not be set" – gặp
+    khi thử kịch bản 10/12/2026 lúc tạo block khung tên) → thử lại AttributeError tối đa `attr_tries` lần; tên sai
+    thật vẫn lỗi, chỉ chậm hơn (~attr_tries × delay)."""
     deadline = time.monotonic() + timeout
+    attr_left = attr_tries
     while True:
         try:
             return action()
+        except AttributeError:
+            attr_left -= 1
+            if attr_left <= 0:
+                raise
+            time.sleep(delay)
         except Exception as exc:
             if not is_busy(exc) or time.monotonic() > deadline:
                 raise
@@ -70,7 +125,7 @@ def com_attr(obj, name, tries=20, delay=0.3):
     win32com báo AttributeError thay vì lỗi bận → thử lại; tên sai thật thì vẫn lỗi sau `tries` lần."""
     for i in range(tries):
         try:
-            return com_retry(lambda: getattr(obj, name))
+            return com_retry(lambda: getattr(obj, name), attr_tries=1)   # tries đếm ở vòng ngoài
         except AttributeError:
             if i == tries - 1:
                 raise
@@ -131,6 +186,7 @@ class ComSession:
     def connect(self):
         pythoncom, _, client = _com()
         pythoncom.CoInitialize()
+        install_setattr_retry()
         if self.attach:
             try:
                 self.acad = client.GetActiveObject(self.progid)
@@ -201,6 +257,7 @@ class ComSession:
             doc = com_retry(lambda: self.acad.ActiveDocument)
             doc.ModelSpace
         self._opened.append(doc)
+        self.wait_quiescent()
         return doc
 
     def open(self, path, read_only=False):
@@ -221,7 +278,21 @@ class ComSession:
         if not same(doc):
             raise AcadError(f"Mở {full} nhưng tài liệu hiện hành là {com_attr(doc, 'FullName')}")
         self._opened.append(doc)
+        self.wait_quiescent()
         return doc
+
+    def wait_quiescent(self, timeout=30.0):
+        """Chờ AutoCAD rảnh (nạp xong tài liệu, acaddoc.lsp) trước khi thao tác – giảm lỗi bận. Quá hạn thì
+        thôi chờ (các lời gọi vẫn tự thử lại)."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                if self.acad.GetAcadState().IsQuiescent:
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.2)
+        return False
 
     def _documents(self, timeout=30.0):
         """Các tài liệu đang mở. Ngay sau khi khởi động (trang Start) Documents có lúc là '<unknown>' không có

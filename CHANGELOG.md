@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 1.1.4 – 10/12/2026 (lô I: sửa lỗi tìm ra khi chạy kịch bản test trên AutoCAD)
+Kịch bản 38 ca, 8 cấp từ đơn giản đến phức tạp (`Test_Skill\kich_ban\`), chạy trên AutoCAD 2027, tìm ra 4 lỗi:
+- **AutoCAD bận khi gán thuộc tính COM** (`Call was rejected by callee` lúc gán `ScaleFactor` thuộc tính khung tên): phép gán không đi qua `com_retry`. `acad_link.install_setattr_retry()` (gọi khi mở `ComSession`) bọc `CDispatch.__setattr__` để mọi phép gán thử lại khi bận. Chạy lại kịch bản còn gặp kiểu bận thứ hai: GetIDsOfNames thất bại nên win32com báo `AttributeError` (`Add.AddAttribute`, "Property '….TextAlignmentPoint' can not be set") → `com_retry` thử lại cả `AttributeError` (tối đa 20 × 0,3 s; tên sai thật vẫn báo lỗi). Lần chạy thứ ba còn gặp bận ở chỗ đọc thuộc tính/gọi phương thức trực tiếp (`e.ObjectName`, `tb.GetAttributes()`) → bọc cả `CDispatch.__getattr__` (đọc thuộc tính, phương thức trả về cũng thử lại); `ComSession.wait_quiescent()` chờ AutoCAD rảnh sau khi mở/tạo bản vẽ. Hai lượt chạy kịch bản sau đó: 38/38 cả hai.
+- **Ảnh xem trước thiếu khung dung sai hình học**: ezdxf không vẽ TOLERANCE. `lib/preview_gdt.py` vẽ thay bằng nét/chữ ảo (ô ký hiệu bằng nét, không cần font gdt), điểm chèn giữa cạnh trái, cao 2h – đối chiếu AutoCAD: 27,9 × 7 so với 28,9 × 7. Có trong ảnh xem trước và chồng hình.
+- **PDF xem trước bị phóng to** (chỉ còn một góc tờ) khi xuất cùng PNG: `render` gọi replay hai lần trên một backend, lần hai cộng dồn phép biến đổi. Nay một lần replay cho cả hai.
+- **Dung sai kích thước ở backend COM/AutoLISP** hiện `0,0000 / −0,0210`: thêm `TolerancePrecision = 3`, `ToleranceSuppressTrailingZeros` như backend dxf (`0 / −0,021`).
+- Ghi nhận chưa sửa: ảnh xem trước của DWG vẽ qua AutoCAD hiện chữ MLEADER đứng (DWG đúng: kiểu chữ TCVN nghiêng, bản in AutoCAD đúng); `validate_spec` `required_layers` không tính entity trong block.
+- 190 test offline (thêm `tests/test_lo_i.py`).
+
 ## 1.1.3 – 10/12/2026 (lô H: áp dụng ý tưởng của skill gốc và mở rộng ý tưởng có sẵn)
 - **Nguồn không đổi tự động**: `Report` tính lại sha256 đầu vào khi ghi báo cáo/in tóm tắt, thêm mục `nguon_khong_doi` (lỗi khi đầu vào bị sửa hoặc mất). Trước đây chỉ kiểm tay bằng sha256 trước/sau mỗi đợt thử.
 - **Ghi đổi profile** (ý tưởng skill gốc): manifest so với manifest lần dựng trước cùng đích (kể cả tên có hậu tố thời gian); ghi `doi_profile`, hạ profile thì trạng thái tổng ít nhất `pass_with_warnings`.

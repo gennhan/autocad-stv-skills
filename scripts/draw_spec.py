@@ -460,7 +460,10 @@ class ComWriter:
         elif t == "diameter_dimension":
             cx, cy = e["center"][:2]
             far = (2 * cx - e["chord"][0], 2 * cy - e["chord"][1])
-            obj = self._call(lambda: self.ms.AddDimDiametric(P(e["chord"]), P(far), float(e.get("leader", 0))))
+            # AutoCAD đặt chữ phía điểm thứ nhất; ezdxf (add_diameter_dim mpoint=chord) đặt chữ phía đối diện chord.
+            # Quy ước spec theo ezdxf (W1, W5, mẫu đều viết theo nó) → truyền điểm đối diện trước (kịch bản tối ưu
+            # 10/12/2026: tam_de_td01 qua AutoCAD có chữ "4 lỗ Ø11" ra ngoài khung, bản DXF thì không)
+            obj = self._call(lambda: self.ms.AddDimDiametric(P(far), P(e["chord"]), float(e.get("leader", 0))))
         else:
             obj = self._call(lambda: self.ms.AddDimAngular(P(e["center"]), P(e["p1"]), P(e["p2"]),
                                                            P(e["dimline"])))

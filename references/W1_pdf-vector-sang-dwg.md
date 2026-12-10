@@ -88,6 +88,8 @@ Các thuộc tính đi kèm:
 
 Báo cáo có thêm `vung_thieu_net` và `vung_net_thua`: các ô 5 mm trên tờ có nhiều điểm lệch nhất, giúp xem nhanh trên ảnh chồng hình.
 
+Tờ lớn (từ 1.2.0): khi một chiều có trên 100 000 điểm mẫu (tờ A0 nhiều chữ), tỷ lệ trong `tol` và max vẫn tính đủ trên mọi điểm; trung vị và p95 ước lượng trên mẫu con 20 000 điểm (cố định hạt giống), metrics ghi `uoc_luong`. Ngưỡng đạt/không đạt chỉ dựa trên tỷ lệ, nên kết luận không đổi.
+
 ## Giới hạn đã biết (GĐ2)
 - Gạch mặt cắt giữ thành các đoạn thẳng trên layer Mat cat, chưa thành HATCH. Vùng tô đặc, mũi tên chưa ghép và chữ thành nét giữ thành polyline kín. Phần này làm ở GĐ3.
 - Đường dẫn ghi chú, bóng chú thích, ký hiệu nhám, khung dung sai hình học còn là nét và chữ rời. Phần này làm ở GĐ3 (mleader, block).

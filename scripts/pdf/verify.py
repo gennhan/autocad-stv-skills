@@ -115,18 +115,54 @@ def _pdf_lines(S, skip_ids, continuous_runs):
     return lines
 
 
+BIG_SAMPLE = 100_000         # trên số điểm mẫu này: tỷ lệ chính xác bằng dwithin, trung vị/p95 ước trên mẫu
+BIG_SUBSAMPLE = 20_000
+
+
+def _segments(targets):
+    """Tách polyline thành đoạn 2 điểm: hộp bao gọn nên STRtree lọc tốt; khoảng cách tới polyline = min tới các đoạn,
+    kết quả giữ nguyên. Polyline dài (đường viền chữ đã thành nét, hatch) làm query_nearest chậm 10 lần."""
+    arrs, rest = [], []
+    for g in targets:
+        c = shapely.get_coordinates(g)
+        if len(c) >= 2:
+            arrs.append(np.stack([c[:-1], c[1:]], axis=1))
+        else:
+            rest.append(g)
+    segs = list(shapely.linestrings(np.concatenate(arrs))) if arrs else []
+    return np.array(segs + rest, dtype=object)
+
+
 def _coverage(points, targets, tol):
     if len(points) == 0:
         return {"so_diem": 0}, np.zeros(0)
     if not targets:
         return {"so_diem": int(len(points)), "ty_le_trong_tol": 0.0}, np.full(len(points), np.inf)
-    tree = STRtree(np.array(targets, dtype=object))
+    tree = STRtree(_segments(targets))
     pts = shapely.points(points)
-    _, dist = tree.query_nearest(pts, return_distance=True, all_matches=False)
-    d = np.asarray(dist)
-    return {"so_diem": int(len(points)), "ty_le_trong_tol": round(float(np.mean(d <= tol)), 5),
-            "trung_vi_mm": round(float(np.median(d)), 4), "p95_mm": round(float(np.percentile(d, 95)), 4),
-            "max_mm": round(float(d.max()), 3)}, d
+    if len(points) <= BIG_SAMPLE:
+        _, dist = tree.query_nearest(pts, return_distance=True, all_matches=False)
+        d = np.asarray(dist)
+        return {"so_diem": int(len(points)), "ty_le_trong_tol": round(float(np.mean(d <= tol)), 5),
+                "trung_vi_mm": round(float(np.median(d)), 4), "p95_mm": round(float(np.percentile(d, 95)), 4),
+                "max_mm": round(float(d.max()), 3)}, d
+    # tờ lớn (A1/A0: ~500 000 điểm): tìm khoảng cách gần nhất cho từng điểm mất ~7 s mỗi chiều. Tỷ lệ trong tol tính
+    # chính xác bằng truy vấn dwithin (nhanh ~4 lần); khoảng cách chính xác cho điểm ngoài tol (max, vùng lệch) và
+    # cho một mẫu ngẫu nhiên cố định (trung vị, p95 – ước lượng, ghi rõ)
+    hit = tree.query(pts, predicate="dwithin", distance=tol)
+    d = np.zeros(len(points))
+    out = np.ones(len(points), bool)
+    out[hit[0]] = False
+    if out.any():
+        _, dd = tree.query_nearest(pts[out], return_distance=True, all_matches=False)
+        d[out] = dd
+    sub = np.random.default_rng(0).choice(len(points), BIG_SUBSAMPLE, replace=False)
+    _, ds = tree.query_nearest(pts[sub], return_distance=True, all_matches=False)
+    ds = np.asarray(ds)
+    return {"so_diem": int(len(points)), "ty_le_trong_tol": round(float(np.mean(~out)), 5),
+            "trung_vi_mm": round(float(np.median(ds)), 4), "p95_mm": round(float(np.percentile(ds, 95)), 4),
+            "max_mm": round(float(max(d.max(), ds.max())), 3),
+            "uoc_luong": f"trung vị, p95 trên mẫu {BIG_SUBSAMPLE} điểm; tỷ lệ trong tol và điểm ngoài tol chính xác"}, d
 
 
 def _clusters(points, d, tol, n=10):

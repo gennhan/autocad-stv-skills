@@ -300,10 +300,5 @@ def markdown(pr, scripts_hint="scripts"):
     return "\n".join(out)
 
 
-def counts_by_kind(pr):
-    """{không gian: {loại: n}} – dùng khi so hai hồ sơ."""
-    return {k: v["theo_loai"] for k, v in pr["khong_gian"].items()}
-
-
 def normalize_text(s):
     return re.sub(r"\s+", " ", s or "").strip()

@@ -7,7 +7,7 @@ khổ chỉ định (mặc định A3, hướng theo tỉ lệ nội dung) và n
 Kế thừa ý tưởng render_dxf_preview của repo tham khảo (NOTICE.md); mã viết lại."""
 from pathlib import Path
 
-from . import khung, preview_gdt, tcvn_audit
+from . import khung, preview_gdt, preview_nhanh, tcvn_audit
 
 
 def _extents(lay):
@@ -87,7 +87,8 @@ def render(doc, png=None, pdf=None, kho=None, dpi=200, mono=True, layout_name="M
            "audit": {"loi": len(aud.errors), "da_sua": len(aud.fixes)}}
     # MỘT lần replay cho cả PNG và PDF: replay lần hai trên cùng backend cộng dồn phép biến đổi, PDF ra phóng to
     # chỉ còn một góc tờ (lỗi tìm ra khi thử kịch bản 10/12/2026)
-    replay = backend.get_replay(page, settings=settings, render_box=rbox)
+    with preview_nhanh.patched():                    # dựng đường nhanh hơn, PDF giống hệt (lib/preview_nhanh.py)
+        replay = backend.get_replay(page, settings=settings, render_box=rbox)
     if png:
         Path(png).parent.mkdir(parents=True, exist_ok=True)
         Path(png).write_bytes(replay.get_pixmap(dpi=dpi).tobytes(output="png"))

@@ -98,12 +98,13 @@ def run(report=None):
 
     std = config.STANDARDS_DIR / "SKILL.md"
     rep.check("standards", std.is_file(), "submodule standards/ (STV Mechanical Standard) có mặt" if std.is_file()
-              else "thiếu submodule standards/: git submodule update --init")
+              else "thiếu submodule standards/ (tài liệu tiêu chuẩn cho agent; lệnh vẫn chạy được vì trị số đã nằm ở "
+                   "data/tcvn_cad.json): git submodule update --init", "canh_bao")
     for name in ("tcvn_cad.json", "khung_mau.json", "pdf_w1.json", "w3_tcvn.json", "bang_ke.json"):
         rep.check(f"data:{name}", (config.DATA_DIR / name).is_file(), f"data/{name}")
-    local = config.CONFIG_DIR / "site.local.json"
-    rep.check("config_may", local.is_file(), "config/site.local.json" if local.is_file() else
-              "chưa có config/site.local.json – đang dùng site.example.json (chép ra rồi sửa ProgID, đường dẫn)",
+    local = config.site_local_path()
+    rep.check("config_may", local.is_file(), str(local) if local.is_file() else
+              f"chưa có {local} – đang dùng site.example.json (chép ra rồi sửa ProgID, đường dẫn)",
               "thong_tin")
 
     fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"

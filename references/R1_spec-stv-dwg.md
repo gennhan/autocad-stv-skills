@@ -51,7 +51,7 @@ Tọa độ là tọa độ CAD (không phải pixel). Góc tính bằng độ.
 | `linear_dimension` | `p1`, `p2`, `dimline`, tùy chọn `angle` (0 = ngang, 90 = đứng), `text` | Kich thuoc |
 | `aligned_dimension` | `p1`, `p2`, `dimline`, tùy chọn `text` | Kich thuoc |
 | `radial_dimension` | `center`, `chord` (điểm trên cung), tùy chọn `text` | Kich thuoc |
-| `diameter_dimension` | `center`, `chord`, tùy chọn `text` | Kich thuoc |
+| `diameter_dimension` | `center`, `chord` (điểm trên đường tròn), tùy chọn `text`. Chữ nằm phía **đối diện** `chord` qua tâm (cùng chỗ ở backend dxf, com, AutoLISP từ 1.2.0) | Kich thuoc |
 | `angular_dimension` | `center`, `p1`, `p2`, `dimline` (điểm trên cung kích thước). Góc đo ngược chiều kim đồng hồ từ p1 tới p2 | Kich thuoc |
 
 **Trường tùy chọn của mọi kích thước** (GĐ2):

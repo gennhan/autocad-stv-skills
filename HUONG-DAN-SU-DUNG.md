@@ -59,6 +59,8 @@ Trị số tiêu chuẩn (nét, chữ, kích thước, khung tên) lấy từ **
    ```bash
    cmd /c mklink /J "%USERPROFILE%\.claude\skills\autocad-stv" "D:\Claude\AutoCAD STV Skills\AutoCAD-STV-Skills"
    ```
+6. **Tùy chọn – một file chạy độc lập:** `py -3.14 -X utf8 scripts/dong_goi.py` tạo `dist/autocad_stv.pyz`. Chép file này sang máy khác (đã cài Python 3.14 và thư viện) rồi gọi `py -3.14 -X utf8 autocad_stv.pyz <lệnh> [tham số]`, ví dụ `autocad_stv.pyz draw_spec --spec bv.json --out bv.dxf`; gọi không tham số để liệt kê lệnh. Cấu hình máy là `site.local.json` đặt cạnh file .pyz (hoặc biến môi trường `AUTOCAD_STV_CONFIG`). Lần chạy đầu giải nén vào `%LOCALAPPDATA%\autocad_stv\`.
+
    Ứng dụng Claude chạy trong sandbox Linux, không có AutoCAD. Ở đó chỉ dùng được các phần ra DXF (W1, W2, W3, W4 với `--out *.dxf`).
 
 ## 3. Giao việc cho agent

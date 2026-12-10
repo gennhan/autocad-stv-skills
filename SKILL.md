@@ -57,11 +57,14 @@ scripts/dwg_to_spec.py --dwg nguon.dwg --out nguon.spec.json --dung-lai moi.dwg 
 scripts/dwg_compare.py --a nguon.dwg --b dich.dwg [--che-do dung_lai]  # W5: so hai bản vẽ
 scripts/stvplot_run.py --dwg ra.dwg --out ra.pdf                   # in PDF bằng STVPlot (khung = block)
 scripts/tao_bang_ke.py --in bk.csv --out bk.dwg --ky-hieu X --ten Y # tờ bảng kê A4
+scripts/chay_lo.py --lenh lo.txt [--report lo.json]                 # nhiều lệnh, MỘT phiên AutoCAD (nhanh hơn ~13 s/lệnh COM)
+scripts/dong_goi.py                                                 # đóng gói dist/autocad_stv.pyz chạy độc lập
 ```
 - W5: chỉ cần chép bản vẽ thì `dwg_copy` (mặc định chép nguyên, kể cả block khung tên không chèn của file mẫu; `--chi-dang-dung` khi muốn bản gọn như PURGE); cần sửa tham số hoặc chuẩn TCVN thì `dwg_to_spec` rồi vẽ lại. Mất kích thước hoặc thiếu định nghĩa khi chép nguyên là `fail`.
 - Bản vẽ có khung: `draw_spec`/`inspect_dwg` báo `trong_khung` khi hình tràn khung trong – đổi tỷ lệ (`drawing_scale "=k"`, `--param k=2`) hoặc khổ lớn hơn, không bỏ qua lỗi này.
 - W1: `needs_review` thường do tỷ lệ khung tên khác tỷ lệ đo, kích thước lệch hình, hoặc chữ đã thành nét. Gửi người dùng ảnh `*.chong_hinh.png` kèm danh sách mục cần duyệt.
 - Ảnh + thông số do người dùng cho: thông số là chuẩn, ảnh chỉ cho bố cục. Viết spec W4 có `params`, vẽ, rồi `so_chong_hinh.py` để so bố cục (chỉ tham khảo).
+- Từ 2 lệnh qua AutoCAD trở lên (vẽ COM, inspect, dwg_copy, tcvn_fix…): ghi các lệnh vào `lo.txt` (mỗi dòng `<script> <tham số>`, đường dẫn tính từ thư mục lô) rồi chạy `chay_lo.py` – AutoCAD chỉ mở/đóng một lần. Xem `references/R3_ket-noi-autocad.md` mục Chạy lô.
 - Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
 
 ## Cài đặt môi trường (một lần)

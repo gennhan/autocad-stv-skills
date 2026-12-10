@@ -23,6 +23,7 @@ Mã: `scripts/lib/acad_link.py`. Cấu hình: `config/site.local.json` (không c
 - Mặc định **không gắn vào phiên người dùng**. Chỉ dùng `--attach` (`GetActiveObject(progid)`) khi người dùng yêu cầu rõ. Khi gắn vào phiên người dùng, script không đóng tài liệu của họ.
 - Phiên riêng: lấy PID qua `HWND`. Khi đóng: đóng tài liệu đã mở, gọi `Quit` (có thử lại khi AutoCAD bận), chờ tiến trình thoát. Quá 60 s thì `taskkill` **đúng PID đó** (lần đầu bình thường, lần sau `/F`).
 - Nếu khởi động lỗi giữa chừng (`__enter__` lỗi thì `__exit__` không chạy), `connect()` tự dọn phiên vừa mở.
+- **Chạy lô** (1.2.0): `scripts/chay_lo.py --lenh lo.txt` chạy các lệnh trong một tiến trình, bọc trong `acad_link.dung_chung()`. Phiên riêng đầu tiên cần đến được mở một lần (phiên chủ); mọi `ComSession` sau đó trong khối **mượn** phiên chủ (`borrowed = True`): đóng chỉ đóng bản vẽ chính nó mở, không `Quit`. Hết khối thì đóng phiên chủ theo quy tắc trên. `--attach` không bao giờ mượn. Đo 10/12/2026: khởi động AutoCAD 9,6 s + đóng 2,6 s mỗi lệnh; lô 6 lệnh COM 103 s → 38 s. Một lệnh lỗi vẫn chạy tiếp lệnh sau (`--dung-khi-loi` để dừng); `--khong-dung-chung` để mỗi lệnh tự mở AutoCAD như chạy riêng.
 - Thử lại **chỉ** khi gặp `RPC_E_CALL_REJECTED` (0x80010001) hoặc `RPC_E_SERVERCALL_RETRYLATER` (0x8001010A). Lỗi khác báo ngay để không che lỗi thật.
 
 ## Lỗi đã gặp và cách xử lý

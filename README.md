@@ -4,7 +4,7 @@
 [![Giấy phép](https://img.shields.io/github/license/gennhan/autocad-stv-skills?label=gi%E1%BA%A5y%20ph%C3%A9p)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![AutoCAD](https://img.shields.io/badge/AutoCAD-2027-E51050)
-![Test](https://img.shields.io/badge/test%20offline-205%20%C4%91%E1%BA%A1t-2EA44F)
+![Test](https://img.shields.io/badge/test%20offline-212%20%C4%91%E1%BA%A1t-2EA44F)
 ![Agent Skills](https://img.shields.io/badge/Agent%20Skills-Claude%20Code%20%C2%B7%20Antigravity%20%C2%B7%20Codex-6E56CF)
 
 **Skill cho agent AI để dựng, vẽ, sao chép và chuẩn hóa bản vẽ cơ khí 2D trong AutoCAD theo TCVN.**
@@ -249,6 +249,16 @@ py -3.14 -X utf8 -m pytest -q tests
 | Ứng dụng Claude (web/desktop) | Nén thư mục thành .zip, tải lên mục Skills |
 | Codex | `%USERPROFILE%\.codex\skills\autocad-stv\` (đọc thêm `agents/openai.yaml`; gọi `$autocad-stv`) |
 
+**Chỉ cần chạy lệnh, không cần agent:** đóng gói thành một file rồi chép file đó sang máy khác (máy đó vẫn cần Python 3.14 và `requirements.txt`; cấu hình máy là `site.local.json` đặt cạnh file .pyz):
+
+```bash
+py -3.14 -X utf8 scripts/dong_goi.py
+```
+
+```bash
+py -3.14 -X utf8 dist/autocad_stv.pyz draw_spec --spec samples/tam_de_td01.json --out TD-01.dxf
+```
+
 Có thể dùng liên kết thư mục thay cho việc chép, để `git pull` là cập nhật luôn skill:
 
 ```bash
@@ -287,7 +297,13 @@ py -3.14 -X utf8 scripts/pdf_to_dwg.py --pdf samples/pdf_mau.pdf --page 1 --out 
 py -3.14 -X utf8 scripts/tcvn_audit.py --in samples/dxf_can_sua.dxf --report outputs/ra_soat.json --md outputs/ra_soat.md
 ```
 
-Ra DWG qua AutoCAD thì thêm `--backend com` (mở phiên riêng, tự đóng). Toàn bộ cờ: [SKILL.md](SKILL.md) và các tài liệu W1–W6.
+Ra DWG qua AutoCAD thì thêm `--backend com` (mở phiên riêng, tự đóng). Nhiều lệnh qua AutoCAD thì ghi vào `lo.txt` (mỗi dòng một lệnh, bỏ `py -3.14 -X utf8 scripts/` và đuôi `.py`) và chạy một lần để AutoCAD chỉ khởi động một lần:
+
+```bash
+py -3.14 -X utf8 scripts/chay_lo.py --lenh lo.txt --report lo.bao_cao.json
+```
+
+Toàn bộ cờ: [SKILL.md](SKILL.md) và các tài liệu W1–W6.
 
 ## Spec bản vẽ
 
@@ -332,12 +348,13 @@ AutoCAD-STV-Skills/
 ├── data/                     ánh xạ TCVN → AutoCAD, khung mẫu, W1, W3, bảng kê
 ├── standards/                submodule STV Mechanical Standard @ v1.1.0
 ├── references/               R1 spec · R2 nghiệm thu · R3 kết nối · R4 ánh xạ TCVN · R5 khung mẫu · W1–W6
-├── scripts/                  20 lệnh chính
+├── scripts/                  22 lệnh chính (kể cả chạy lô, đóng gói)
 │   ├── lib/                  lõi dùng chung
 │   ├── pdf/                  đọc PDF vector (W1)
 │   └── image/                ảnh, đồ nét, chồng hình (W2)
 ├── samples/                  spec, PDF, DXF mẫu tổng hợp (không dùng bản vẽ khách hàng)
 ├── tests/                    pytest offline, kể cả đường chuẩn của eval
+├── dist/                     autocad_stv.pyz do dong_goi.py sinh (không đưa lên Git)
 └── evals/                    câu kích hoạt, câu chọn luồng, 9 tình huống
 ```
 
@@ -345,7 +362,7 @@ AutoCAD-STV-Skills/
 
 | Bộ | Quy mô | Chạy |
 |---|---|---|
-| Test offline | 205 test, 18 file (không cần AutoCAD) | `py -3.14 -X utf8 -m pytest -q tests` |
+| Test offline | 212 test, 19 file (không cần AutoCAD) | `py -3.14 -X utf8 -m pytest -q tests` |
 | Câu kích hoạt | 26 câu nên/không nên gọi skill | `run_eval.py` của skill-creator |
 | Câu chọn luồng | 19 câu kèm luồng và script phải gọi đầu tiên | Chấm theo lệnh đầu tiên agent chạy |
 | Tình huống eval | 9 tình huống: W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template | `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (chạy model thật, có tính phí) |
@@ -374,7 +391,8 @@ Danh sách đầy đủ: [HUONG-DAN-SU-DUNG.md §7](HUONG-DAN-SU-DUNG.md#7-giớ
 
 | Phiên bản | Ngày | Nội dung chính |
 |---|---|---|
-| [1.1.6](CHANGELOG.md) | 10/12/2026 | Chữ in hoa font H trong PDF font Type3 ("VIỆN TỰ ĐỘNG…"), sửa đúng 224 đoạn chữ trên bộ XCH37 |
+| [1.2.0](CHANGELOG.md) | 10/12/2026 | Chạy nhanh hơn, chạy độc lập: chạy lô một phiên AutoCAD (6 lệnh COM 103 s → 38 s), file `autocad_stv.pyz`, xem trước và chồng hình W1 nhanh hơn (A0 38 s → 27 s), chữ kích thước đường kính cùng chỗ ở mọi backend |
+| 1.1.6 | 10/12/2026 | Chữ in hoa font H trong PDF font Type3 ("VIỆN TỰ ĐỘNG…"), sửa đúng 224 đoạn chữ trên bộ XCH37 |
 | 1.1.5 | 10/12/2026 | Sửa 4 lỗi tìm ra ở kịch bản test nâng cao: chuỗi kích thước liền nhau (W1), đuôi sai lệch "0", ảnh chụp trên nền xám (W2), nhận nhầm TCVN3 |
 | 1.1.4 | 10/12/2026 | Sửa 4 lỗi tìm ra khi chạy kịch bản test 38 ca trên AutoCAD: COM bận khi gán thuộc tính, xem trước thiếu khung dung sai hình học, PDF xem trước phóng to, định dạng dung sai ở backend COM |
 | 1.1.3 | 10/12/2026 | Tự kiểm nguồn không đổi, ghi đổi profile, W3 kiểm hình trong khung, `kiem_moi_truong.py`, duyệt theo độ tin cậy |

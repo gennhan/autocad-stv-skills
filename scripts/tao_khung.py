@@ -159,7 +159,7 @@ def trich(src_dir, version=None):
     data["nguon"] = nguon
     DATA.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     # họ tên / ngày → config/site.local.json (riêng máy)
-    local = config.CONFIG_DIR / "site.local.json"
+    local = config.site_local_path()
     cfg = json.loads((local if local.exists() else config.CONFIG_DIR / "site.example.json").read_text(encoding="utf-8"))
     cfg.setdefault("khung_ten_mac_dinh", {}).update(personal)
     local.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")

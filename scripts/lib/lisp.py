@@ -195,7 +195,8 @@ class Gen:
         elif t == "diameter_dimension":
             cx, cy, hx, hy = (V(r["center"][0]), V(r["center"][1]), V(r["chord"][0]), V(r["chord"][1]))
             far = f"(list (- (* 2.0 {cx}) {hx}) (- (* 2.0 {cy}) {hy}) 0.0)"
-            mk = f"(vlax-invoke {C} 'AddDimDiametric {P(r['chord'])} {far} {V(r.get('leader', 0))})"
+            # chữ phía đối diện chord như backend dxf (AutoCAD đặt chữ phía điểm thứ nhất) – xem draw_spec
+            mk = f"(vlax-invoke {C} 'AddDimDiametric {far} {P(r['chord'])} {V(r.get('leader', 0))})"
         else:
             mk = f"(vlax-invoke {C} 'AddDimAngular {P(r['center'])} {P(r['p1'])} {P(r['p2'])} {P(r['dimline'])})"
         out = [f"(setq {o} {mk})"]

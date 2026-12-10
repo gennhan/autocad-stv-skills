@@ -16,9 +16,16 @@ def _read_json(path):
         return json.load(f)
 
 
+def site_local_path():
+    """Cấu hình máy: biến môi trường AUTOCAD_STV_CONFIG (bản đóng gói .pyz đặt nó tới site.local.json cạnh file .pyz),
+    không thì config/site.local.json."""
+    env = os.environ.get("AUTOCAD_STV_CONFIG")
+    return Path(env) if env else CONFIG_DIR / "site.local.json"
+
+
 @lru_cache(maxsize=1)
 def site():
-    local = CONFIG_DIR / "site.local.json"
+    local = site_local_path()
     return _read_json(local if local.exists() else CONFIG_DIR / "site.example.json")
 
 

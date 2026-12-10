@@ -1,5 +1,17 @@
 # Nhật ký thay đổi
 
+## 1.2.0 – 10/12/2026 (lô L: chạy nhanh hơn, chạy độc lập)
+Nghiên cứu tối ưu (`Test_Skill\toi_uu\BAO_CAO_TOI_UU.md`): đo từng lệnh, profile điểm nóng, chỉ giữ thay đổi cho kết quả giống hệt.
+- **Chạy lô một phiên AutoCAD** – `scripts/chay_lo.py --lenh lo.txt`: nhiều lệnh trong một tiến trình, AutoCAD mở một lần (khi lệnh đầu tiên cần) và đóng khi hết lô. Mỗi lệnh COM chạy riêng mất ~13 s chỉ để khởi động/đóng AutoCAD; lô 6 lệnh COM: 103 s → 38 s. Một lệnh lỗi không làm mất kết quả lệnh sau; báo cáo `stv.chay_lo` ghi mã thoát, thời gian từng lệnh. `acad_link.dung_chung()`: `ComSession` trong khối mượn phiên chủ, đóng chỉ đóng bản vẽ của mình; `--attach` không bao giờ mượn.
+- **Một file chạy độc lập** – `scripts/dong_goi.py` → `dist/autocad_stv.pyz` (~260 KB, 70 file): `py -3.14 autocad_stv.pyz <lệnh> [tham số]` chạy ở thư mục bất kỳ, không cần clone repo (vẫn cần Python và `requirements.txt`). Cấu hình máy: `site.local.json` cạnh file .pyz hoặc biến `AUTOCAD_STV_CONFIG` (`config.site_local_path()`).
+- **Ảnh xem trước nhanh hơn** – `lib/preview_nhanh.py` thay hàm dựng đường của backend PyMuPDF (ezdxf) bằng bản ghi thẳng toán tử PDF, biến đổi float32 và định dạng số như MuPDF: nội dung PDF giống hệt từng byte. W1 trang A0 XCH37: 38,0 s → 27,0 s; trang A3: 6,9 s → 2,9 s.
+- **W1 chồng hình nhanh hơn** – cây STRtree dựng trên từng đoạn 2 điểm thay polyline dài (viền chữ): khoảng cách giống hệt. Trên 100 000 điểm mẫu: tỷ lệ trong dung sai và max tính đủ, trung vị/p95 ước lượng trên mẫu con 20 000 điểm (`uoc_luong` trong metrics).
+- **Kích thước đường kính thống nhất giữa backend**: AutoCAD `AddDimDiametric` đặt chữ phía điểm thứ nhất, ezdxf đặt chữ phía đối diện `chord`. Backend COM và AutoLISP nay truyền điểm đối diện trước – chữ ở cùng chỗ với DXF (quy ước spec: chữ phía đối diện `chord`). Trước đây bản vẽ COM có chữ đường kính lệch sang phía kia, có thể ra ngoài khung.
+- `kiem_moi_truong`: thiếu thư mục `standards/` hạ xuống cảnh báo (giá trị tra nằm trong `data/tcvn_cad.json`); hiện đường dẫn config thực dùng.
+- Bỏ mã chết: `image/trace._seg_dist`, `dwg_profile.counts_by_kind`.
+- Đã thử và bỏ (kết quả không giống hệt hoặc không nhanh hơn): giải `fit_circle` bằng phương trình chuẩn, `max_distance` cho `query_nearest`.
+- 212 test offline (thêm `tests/test_lo_l.py`).
+
 ## 1.1.6 – 10/12/2026 (lô K: chữ in hoa font H trong PDF font Type3)
 Lỗi tìm ra khi so bản 1.1.5 với skill gốc (`Test_Skill\so_sanh\SO_SANH_V115.md`).
 - **TCVN3 – chữ in hoa khi không biết font H**: PDF xuất từ Inventor đổi tên font thành Type3 `TT312t00`, nên chỉ đoán được chữ hoa theo từng từ (≥ 2 chữ ASCII hoa) – từ "Tù" chỉ có một chữ ASCII ra "Tự": "VIỆN Tự ĐỘNG HÓA KTQS", "Hệ THỐNG THỦY LỰC", "DẦM Và". Nay xét cả dòng: mọi chữ ASCII của dòng đều hoa (≥ 2 chữ) thì in hoa mọi từ. Từ đứng một mình vẫn cần ≥ 2 chữ ASCII ("Vỏ bọc" giữ nguyên). Trên 12 384 đoạn chữ TCVN3 của 394 trang XCH37: 224 đoạn sửa đúng, không đoạn nào đổi sai.

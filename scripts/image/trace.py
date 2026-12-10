@@ -305,14 +305,6 @@ def _curves(rest, s):
     return lines, circles, arcs_out, dashed
 
 
-def _seg_dist(l, px, py):
-    x1, y1, x2, y2 = l[:4]
-    vx, vy = x2 - x1, y2 - y1
-    L2 = vx * vx + vy * vy or 1.0
-    t = max(0.0, min(1.0, ((px - x1) * vx + (py - y1) * vy) / L2))
-    return math.hypot(px - (x1 + t * vx), py - (y1 + t * vy))
-
-
 # ---------------------------------------------------------------- tổng hợp
 
 def trace(ink, s, frame_mm=None, title_mm=None, not_text=()):

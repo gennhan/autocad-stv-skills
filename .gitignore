@@ -10,3 +10,4 @@ __pycache__/
 !evals/**/files/*.dxf
 outputs/
 config/site.local.json
+dist/

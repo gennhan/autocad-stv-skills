@@ -9,6 +9,7 @@ Hai backend:
 
 Quy tắc: chỉ thử lại khi AutoCAD báo bận (RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER);
 mọi lỗi khác báo ngay. Phép gán thuộc tính COM cũng được thử lại khi bận (install_setattr_retry)."""
+import contextlib
 import json
 import os
 import subprocess
@@ -160,8 +161,32 @@ def object_array(objs):
     return client.VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, tuple(objs))
 
 
+_SHARED = None                  # phiên AutoCAD dùng chung của tiến trình (dung_chung()); None = mỗi phiên tự mở
+_SHARE_ON = False               # trong khối dung_chung(): phiên dùng chung mở muộn, khi có lệnh đầu tiên cần AutoCAD
+
+
+@contextlib.contextmanager
+def dung_chung():
+    """Trong khối `with`, mọi ComSession (không --attach) của tiến trình dùng chung MỘT phiên AutoCAD riêng thay vì mỗi
+    lệnh khởi động AutoCAD mới (~10 s khởi động + ~3 s đóng). Phiên mở muộn – lô toàn lệnh DXF không mở AutoCAD –
+    và đóng khi hết khối; phiên mượn chỉ đóng bản vẽ mình mở. Dùng cho chạy lô (scripts/chay_lo.py)."""
+    global _SHARED, _SHARE_ON
+    if _SHARE_ON:                              # lồng nhau: dùng lại khối ngoài
+        yield
+        return
+    _SHARE_ON = True
+    try:
+        yield
+    finally:
+        _SHARE_ON = False
+        owner, _SHARED = _SHARED, None
+        if owner is not None:
+            owner.close()
+
+
 class ComSession:
-    """Phiên COM. Dùng `with ComSession() as s:`; phiên tự mở thì tự đóng khi thoát (trừ keep_open=True)."""
+    """Phiên COM. Dùng `with ComSession() as s:`; phiên tự mở thì tự đóng khi thoát (trừ keep_open=True).
+    Trong khối acad_link.dung_chung(): mượn phiên dùng chung (borrowed) – đóng bản vẽ đã mở, không thoát AutoCAD."""
 
     def __init__(self, version=None, attach=None, visible=None, keep_open=False, start_timeout=180.0):
         cfg = config.site()["autocad"]
@@ -176,6 +201,8 @@ class ComSession:
         self.pid = None
         self._opened = []
         self._foreign = set()      # PID AutoCAD có trước khi mở phiên: không bao giờ taskkill
+        self.borrowed = False
+        self._owner = False        # phiên chủ của dung_chung(): connect() không được tự mượn chính khối dùng chung
 
     def __enter__(self):
         return self.connect()
@@ -187,6 +214,17 @@ class ComSession:
         pythoncom, _, client = _com()
         pythoncom.CoInitialize()
         install_setattr_retry()
+        global _SHARED
+        if _SHARE_ON and not self.attach and not self._owner:
+            if _SHARED is None or _SHARED.acad is None:
+                _SHARED = None
+                owner = ComSession(version=self.version, attach=False, visible=self.visible)
+                owner._owner = True
+                owner.connect()
+                _SHARED = owner
+            if _SHARED is not self and _SHARED.version == self.version:
+                self.acad, self.pid, self.borrowed = _SHARED.acad, _SHARED.pid, True
+                return self
         if self.attach:
             try:
                 self.acad = client.GetActiveObject(self.progid)
@@ -344,6 +382,11 @@ class ComSession:
         Quit hay bị từ chối khi AutoCAD còn bận đóng tài liệu → thử lại; vẫn còn sống thì taskkill theo PID
         của chính phiên này (không bao giờ đụng phiên người dùng)."""
         if self.acad is None:
+            return
+        if self.borrowed:                      # phiên dùng chung: trả lại sạch, không thoát AutoCAD
+            for doc in list(self._opened):
+                self.close_doc(doc)
+            self.acad = None
             return
         if self.created:
             for doc in list(self._opened):

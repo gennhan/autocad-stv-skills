@@ -867,7 +867,7 @@ def run(spec_path, out=None, backend="dxf", group=None, dry_run=False, attach=Fa
                 if preview:
                     _preview(doc, out, rep)
     else:
-        raise SystemExit(f"backend chưa hỗ trợ: {backend} (MCP sẽ thêm khi có danh sách tool nodal-acad)")
+        raise SystemExit(f"backend chưa hỗ trợ: {backend}")
     rep.check("file_ra", out.is_file() and out.stat().st_size > 0, f"{out}")
     rep.metrics["file_ra"] = str(out)
     if report_path:

@@ -1,0 +1,41 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    # Phần DXF, PDF, ảnh, AutoLISP – không cần AutoCAD. Windows vì pywin32 và font Arial nghiêng.
+    name: Python ${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.14", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Cài thư viện
+        run: python -m pip install -r requirements.txt
+      - name: Kiểm môi trường
+        run: python -X utf8 scripts/kiem_moi_truong.py
+      - name: Test offline
+        run: python -X utf8 -m pytest -q tests

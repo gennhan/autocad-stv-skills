@@ -26,6 +26,7 @@ def style_values(group):
         "dimdec": ds["dimdec"],
         "dimzin": ds["dimzin"],
         "dimdsep": ds["dimdsep"],
+        "dimcen": float(ds.get("dimcen", 0)),         # biến số thực: gửi COM kiểu double, không VT_I2
         "ltscale": g[t["ltscale"]["theo"]],
     }
 
@@ -103,7 +104,7 @@ def setup_dxf(doc, group, extra_layers=(), scale=1.0, force=False):
         blk.add_solid([p[0], p[1], p[2], p[2]], dxfattribs={"color": 0, "layer": "0"})
     dimvars = {"dimtxt": v["dimtxt"], "dimasz": v["dimasz"], "dimexe": v["dimexe"], "dimexo": v["dimexo"],
                "dimgap": v["dimgap"], "dimtad": 1, "dimtih": 0, "dimtoh": 0, "dimdec": v["dimdec"],
-               "dimzin": v["dimzin"], "dimdsep": ord(v["dimdsep"]), "dimlunit": 2, "dimscale": float(scale),
+               "dimzin": v["dimzin"], "dimdsep": ord(v["dimdsep"]), "dimcen": v["dimcen"], "dimlunit": 2, "dimscale": float(scale),
                "dimclrd": 0, "dimclre": 0, "dimclrt": 0}
     if ds["ten"] not in doc.dimstyles:
         dim = doc.dimstyles.new(ds["ten"], dxfattribs=dimvars | {"dimtxsty": ts["ten"]})
@@ -170,7 +171,7 @@ def setup_com(doc, group, extra_layers=(), scale=1.0):
         solid.color = 0
     sysvars = {"DIMTXT": v["dimtxt"], "DIMASZ": v["dimasz"], "DIMEXE": v["dimexe"], "DIMEXO": v["dimexo"],
                "DIMGAP": v["dimgap"], "DIMTAD": 1, "DIMTIH": 0, "DIMTOH": 0, "DIMDEC": v["dimdec"],
-               "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMTXSTY": ts["ten"], "DIMLUNIT": 2,
+               "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMCEN": v["dimcen"], "DIMTXSTY": ts["ten"], "DIMLUNIT": 2,
                "DIMSCALE": float(scale), "DIMBLK": ds["mui_ten_block"]}
     for k, val in sysvars.items():
         set_var(doc, k, val)

@@ -41,11 +41,11 @@ Chữ `text` có thêm `align` (`trai`, `trai_giua`, `giua`, `phai_giua`) và `w
 Lệnh mở một phiên AutoCAD riêng và làm các bước sau:
 1. Mở DWG chỉ đọc.
 2. Thêm thư mục Lisp vào `TRUSTEDPATHS`, để không bật hộp thoại cảnh báo bảo mật (hộp thoại sẽ chặn COM).
-3. Nạp `STVPlot_V2.4.lsp`.
+3. Nạp `STVPlot_V<bản>.lsp`.
 4. Đặt cấu hình: máy in `DWG To PDF.pc3`, nét in `monochrome.ctb` (in đen), tự chọn khổ theo khung, gộp một file PDF, không tự mở PDF, bookmark theo thuộc tính `KY_HIEU`.
 5. Chạy `STVPLOT-AUTO`.
 
-STVPlot in **mọi block khung** của tab hiện hành. Block khung tên nằm lọt trong khung nên tự bị loại. Đường dẫn file Lisp khai báo ở `config/site.local.json` → `stvplot.lsp`.
+STVPlot in **mọi block khung** của tab hiện hành. Block khung tên nằm lọt trong khung nên tự bị loại. File Lisp khai báo ở `config/site.local.json` → `stvplot.lsp`: file, thư mục của một bản, hoặc thư mục chứa các thư mục `STVPlot …` (lấy bản mới nhất). File khai báo không còn thì lấy bản mới nhất bên cạnh và cảnh báo `stvplot_lsp`.
 
 **Thay đổi trên máy khi nạp lần đầu.** STVPlot tự cài nạp tự động:
 - ghi `STVPlot_Autoload.lsp`;

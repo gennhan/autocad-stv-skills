@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import config  # noqa: E402
+from lib import config, stvplot  # noqa: E402
 from lib.report import Report  # noqa: E402
 
-PY_TESTED = (3, 14)
-PY_SYNTAX_OK = (3, 13)              # mã biên dịch được, chưa chạy test
+PY_TESTED = ((3, 13), (3, 14))       # đã chạy đủ test offline
+PIP = f'"{sys.executable}" -m pip install'          # đúng Python đang chạy (kể cả trong .venv)
 # gói pip → (module import, mức khi thiếu, dùng cho)
 PACKAGES = {
     "ezdxf": ("ezdxf", "loi", "đọc/ghi DXF – lõi"),
@@ -26,6 +26,7 @@ PACKAGES = {
     "opencv-python-headless": ("cv2", "loi", "ảnh/scan W2, chồng hình, xem trước"),
     "pillow": ("PIL", "canh_bao", "ảnh xem trước, đo chữ"),
     "pymupdf": ("pymupdf", "canh_bao", "PDF W1, xem trước PDF"),
+    "shapely": ("shapely", "canh_bao", "PDF W1: gom hình chiếu, chồng hình"),
     "pywin32": ("win32com.client", "canh_bao", "điều khiển AutoCAD qua COM"),
     "pytest": ("pytest", "thong_tin", "test offline"),
 }
@@ -69,14 +70,11 @@ def run(report=None):
     rep = Report("stv.kiem_moi_truong")
     v = sys.version_info[:3]
     vs = ".".join(map(str, v))
-    if v[:2] >= PY_TESTED:
-        rep.check("python", True, f"Python {vs} (đã thử {PY_TESTED[0]}.{PY_TESTED[1]})")
-    elif v[:2] >= PY_SYNTAX_OK:
-        rep.check("python", False, f"Python {vs}: mã biên dịch được nhưng chưa chạy test trên bản này "
-                  f"(đã thử {PY_TESTED[0]}.{PY_TESTED[1]})", "canh_bao")
+    tested = ", ".join(f"{a}.{b}" for a, b in PY_TESTED)
+    if v[:2] >= PY_TESTED[0]:
+        rep.check("python", True, f"Python {vs} (đã thử {tested})")
     else:
-        rep.check("python", False, f"Python {vs}: chưa thử, có thể lỗi cú pháp (cần ≥ "
-                  f"{PY_SYNTAX_OK[0]}.{PY_SYNTAX_OK[1]})", "loi")
+        rep.check("python", False, f"Python {vs}: chưa thử, có thể lỗi cú pháp (đã thử {tested})", "loi")
 
     req, versions = _requirements(), {}
     for pkg, (mod, level, use) in PACKAGES.items():
@@ -89,7 +87,7 @@ def run(report=None):
         except Exception as exc:              # cài nhưng import lỗi (thiếu DLL…) cũng là thiếu
             ok_import, have = False, have and f"{have} (import lỗi: {exc})"
         if not ok_import:
-            rep.check(f"goi:{pkg}", False, f"thiếu {pkg} ({use}): py -m pip install --user \"{pkg}>={need}\""
+            rep.check(f"goi:{pkg}", False, f"thiếu {pkg} ({use}): {PIP} \"{pkg}>={need}\""
                       if not have else f"{pkg} {have} ({use})", level)
         elif need and _ver(have) < _ver(need):
             rep.check(f"goi:{pkg}", False, f"{pkg} {have} cũ hơn bản đã thử {need} ({use})", "canh_bao")
@@ -129,9 +127,9 @@ def run(report=None):
         rep.next_actions.append("Không có AutoCAD mặc định: vẫn dùng được kiểm spec, vẽ DXF (draw_spec backend dxf), "
                                 "xem trước, chồng hình, sinh AutoLISP. Sửa phien_ban_mac_dinh trong "
                                 "config/site.local.json nếu máy có bản khác.")
-    lsp = Path(config.expand(site.get("stvplot", {}).get("lsp", "")))
-    rep.check("stvplot", lsp.is_file(), f"STVPlot: {lsp}" if lsp.is_file() else
-              f"không thấy STVPlot ({lsp}) – chỉ ảnh hưởng stvplot_run.py", "thong_tin")
+    lsp, note = stvplot.find_lsp(site.get("stvplot", {}).get("lsp", ""))
+    rep.check("stvplot", lsp is not None, (f"STVPlot: {lsp}" + (f" ({note})" if note else "")) if lsp else
+              f"{note} – chỉ ảnh hưởng stvplot_run.py", "thong_tin")
     rep.metrics.update({"python": vs, "goi": versions, "autocad": found, "skill_root": str(config.SKILL_ROOT)})
     if report:
         rep.write(report)

@@ -4,7 +4,7 @@
 [![Giấy phép](https://img.shields.io/github/license/gennhan/autocad-stv-skills?label=gi%E1%BA%A5y%20ph%C3%A9p)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![AutoCAD](https://img.shields.io/badge/AutoCAD-2027-E51050)
-![Test](https://img.shields.io/badge/test%20offline-212%20%C4%91%E1%BA%A1t-2EA44F)
+![Test](https://img.shields.io/badge/test%20offline-218%20%C4%91%E1%BA%A1t-2EA44F)
 ![Agent Skills](https://img.shields.io/badge/Agent%20Skills-Claude%20Code%20%C2%B7%20Antigravity%20%C2%B7%20Codex-6E56CF)
 
 **Skill cho agent AI để dựng, vẽ, sao chép và chuẩn hóa bản vẽ cơ khí 2D trong AutoCAD theo TCVN.**
@@ -210,9 +210,9 @@ Chi tiết: [references/R2_nghiem-thu.md](references/R2_nghiem-thu.md).
 | Thành phần | Yêu cầu | Ghi chú |
 |---|---|---|
 | Hệ điều hành | Windows 10/11 | COM của AutoCAD chỉ có trên Windows |
-| Python | 3.14 (đã chạy đủ test) | 3.13 biên dịch được, chưa chạy test |
+| Python | 3.14 hoặc 3.13 | Cả hai đã chạy đủ test offline; phần AutoCAD mới thử trên 3.14 |
 | AutoCAD | 2027 (đã thử) | Cần cho DWG, khối 3D, chạy AutoLISP; phần DXF không cần |
-| Thư viện | ezdxf, numpy, OpenCV, Pillow, PyMuPDF, pywin32, pytest | Bản tối thiểu trong [requirements.txt](requirements.txt) |
+| Thư viện | ezdxf, numpy, OpenCV, Pillow, Shapely, PyMuPDF, pywin32, pytest | Bản tối thiểu trong [requirements.txt](requirements.txt) |
 | Font | Arial Italic (`ariali.ttf`) | Kiểu chữ TCVN là Arial nghiêng |
 | Tùy chọn | STVPlot; bộ DWG khung mẫu cơ quan | In PDF theo khung; trích khung tên mẫu |
 
@@ -225,20 +225,24 @@ git clone --recurse-submodules https://github.com/gennhan/autocad-stv-skills.git
 ```
 
 ```bash
-py -3.14 -m pip install --user -r requirements.txt
+py -3.14 -m venv .venv
 ```
 
 ```bash
-py -3.14 -X utf8 scripts/kiem_moi_truong.py
+.venv/Scripts/python -m pip install -r requirements.txt
 ```
 
 ```bash
-py -3.14 -X utf8 -m pytest -q tests
+.venv/Scripts/python -X utf8 scripts/kiem_moi_truong.py
+```
+
+```bash
+.venv/Scripts/python -X utf8 -m pytest -q tests
 ```
 
 1. **Lấy mã nguồn kèm submodule** `standards/`. Bản sao cũ thiếu thư mục này thì chạy `git submodule update --init`.
-2. **Cài thư viện**, rồi **kiểm máy** bằng `kiem_moi_truong.py`. Lệnh này chỉ đọc: báo phiên bản Python, thư viện thiếu, font, AutoCAD trong config, STVPlot.
-3. **Cấu hình máy:** chép `config/site.example.json` thành `config/site.local.json`, sửa `progid`, `acad_exe`, thư mục khung mẫu, đường dẫn STVPlot. File này không đưa lên Git.
+2. **Cài thư viện** vào môi trường ảo `.venv` trong thư mục skill (chạy các lệnh trên từ thư mục đó). Khi có `.venv`, thay `py -3.14` trong mọi lệnh của tài liệu bằng `.venv/Scripts/python`. Không muốn dùng môi trường ảo thì chạy `py -3.14 -m pip install --user -r requirements.txt` và giữ nguyên `py -3.14`. Sau đó **kiểm máy** bằng `kiem_moi_truong.py`. Lệnh này chỉ đọc: báo phiên bản Python, thư viện thiếu, font, AutoCAD trong config, STVPlot.
+3. **Cấu hình máy:** chép `config/site.example.json` thành `config/site.local.json`, sửa `progid`, `acad_exe`, thư mục khung mẫu, đường dẫn STVPlot (file `.lsp` hoặc thư mục chứa các bản STVPlot). File này không đưa lên Git.
 4. **Đăng ký skill** (tên thư mục phải là `autocad-stv`):
 
 | Nền tảng | Nơi đặt |
@@ -246,7 +250,7 @@ py -3.14 -X utf8 -m pytest -q tests
 | Claude Code (mọi dự án) | `%USERPROFILE%\.claude\skills\autocad-stv\` |
 | Claude Code (một dự án) | `<dự án>\.claude\skills\autocad-stv\` |
 | Google Antigravity | `<workspace>\.agents\skills\autocad-stv\` |
-| Ứng dụng Claude (web/desktop) | Nén thư mục thành .zip, tải lên mục Skills |
+| Ứng dụng Claude (web/desktop) | Nén thư mục thành .zip (bỏ `.venv`, `.git`, `outputs`), tải lên mục Skills |
 | Codex | `%USERPROFILE%\.codex\skills\autocad-stv\` (đọc thêm `agents/openai.yaml`; gọi `$autocad-stv`) |
 
 **Chỉ cần chạy lệnh, không cần agent:** đóng gói thành một file rồi chép file đó sang máy khác (máy đó vẫn cần Python 3.14 và `requirements.txt`; cấu hình máy là `site.local.json` đặt cạnh file .pyz):
@@ -344,6 +348,7 @@ AutoCAD-STV-Skills/
 ├── NOTICE.md · LICENSE       nguồn tham khảo, giấy phép MIT
 ├── requirements.txt          thư viện Python
 ├── agents/openai.yaml        thông tin hiển thị cho Codex
+├── .github/workflows/        CI: test offline trên Windows
 ├── config/                   cấu hình theo máy (site.local.json không đưa lên Git)
 ├── data/                     ánh xạ TCVN → AutoCAD, khung mẫu, W1, W3, bảng kê
 ├── standards/                submodule STV Mechanical Standard @ v1.1.0
@@ -362,10 +367,10 @@ AutoCAD-STV-Skills/
 
 | Bộ | Quy mô | Chạy |
 |---|---|---|
-| Test offline | 212 test, 19 file (không cần AutoCAD) | `py -3.14 -X utf8 -m pytest -q tests` |
+| Test offline | 218 test, 20 file (không cần AutoCAD); GitHub Actions chạy lại trên Python 3.14 và 3.13 | `py -3.14 -X utf8 -m pytest -q tests` |
 | Câu kích hoạt | 26 câu nên/không nên gọi skill | `run_eval.py` của skill-creator |
 | Câu chọn luồng | 19 câu kèm luồng và script phải gọi đầu tiên | Chấm theo lệnh đầu tiên agent chạy |
-| Tình huống eval | 9 tình huống: W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template | `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (chạy model thật, có tính phí) |
+| Tình huống eval | 9 tình huống: W1, W2, W2 tự do, W3, W4, W5, W6, spec v2, template | `claude plugin eval . --allow-tools Write,Edit,Bash --scaffold` (chạy model thật, có tính phí; trên Windows phải chạy trong WSL2 vì ca cần Bash) |
 
 Mỗi tình huống eval có "đường chuẩn" chạy trong `tests/test_eval_duong_chuan.py`. Vì vậy grader được kiểm bằng chính đầu vào của nó trước khi chạy model.
 
@@ -383,7 +388,7 @@ Mỗi tình huống eval có "đường chuẩn" chạy trong `tests/test_eval_d
 - **W4:** số vị trí vẽ bằng COM còn gạch chân kép (bản DXF đúng); chưa tự xếp hình chiếu.
 - **W5:** spec chỉ chứa model space (layout giữ bằng `dwg_copy`); ACIS, proxy, ảnh vào mục cần duyệt.
 - **W6:** khối 3D chỉ tạo được qua AutoCAD; nội dung bảng trong `.lsp` là chuỗi tĩnh.
-- Chỉ thử trên AutoCAD 2027 và Python 3.14; tài liệu chỉ có tiếng Việt.
+- Chỉ thử trên AutoCAD 2027; tài liệu chỉ có tiếng Việt.
 
 Danh sách đầy đủ: [HUONG-DAN-SU-DUNG.md §7](HUONG-DAN-SU-DUNG.md#7-giới-hạn-đã-biết).
 
@@ -391,7 +396,8 @@ Danh sách đầy đủ: [HUONG-DAN-SU-DUNG.md §7](HUONG-DAN-SU-DUNG.md#7-giớ
 
 | Phiên bản | Ngày | Nội dung chính |
 |---|---|---|
-| [1.2.0](CHANGELOG.md) | 10/12/2026 | Chạy nhanh hơn, chạy độc lập: chạy lô một phiên AutoCAD (6 lệnh COM 103 s → 38 s), file `autocad_stv.pyz`, xem trước và chồng hình W1 nhanh hơn (A0 38 s → 27 s), chữ kích thước đường kính cùng chỗ ở mọi backend |
+| [1.2.1](CHANGELOG.md) | 23/12/2026 | Vá cài đặt: khai báo `shapely` còn thiếu (W1), môi trường ảo, tự tìm bản STVPlot, DIMCEN = 0, CI, chạy đủ test trên Python 3.13 |
+| 1.2.0 | 10/12/2026 | Chạy nhanh hơn, chạy độc lập: chạy lô một phiên AutoCAD (6 lệnh COM 103 s → 38 s), file `autocad_stv.pyz`, xem trước và chồng hình W1 nhanh hơn (A0 38 s → 27 s), chữ kích thước đường kính cùng chỗ ở mọi backend |
 | 1.1.6 | 10/12/2026 | Chữ in hoa font H trong PDF font Type3 ("VIỆN TỰ ĐỘNG…"), sửa đúng 224 đoạn chữ trên bộ XCH37 |
 | 1.1.5 | 10/12/2026 | Sửa 4 lỗi tìm ra ở kịch bản test nâng cao: chuỗi kích thước liền nhau (W1), đuôi sai lệch "0", ảnh chụp trên nền xám (W2), nhận nhầm TCVN3 |
 | 1.1.4 | 10/12/2026 | Sửa 4 lỗi tìm ra khi chạy kịch bản test 38 ca trên AutoCAD: COM bận khi gán thuộc tính, xem trước thiếu khung dung sai hình học, PDF xem trước phóng to, định dạng dung sai ở backend COM |
@@ -408,7 +414,7 @@ Chi tiết từng thay đổi: [CHANGELOG.md](CHANGELOG.md).
 - **Sổ xung đột trị số:** ghi hai trị số mâu thuẫn kèm mức bằng chứng và lý do chọn; gắn chữ số đọc từ ảnh với đường kích thước.
 - **Chồng hình DWG ↔ DWG** cho chế độ dựng lại, để không chỉ so số lượng đối tượng; đối chứng hai backend ezdxf và COM.
 - **Chuẩn trung tính ngoài TCVN** (layer tiếng Anh, không khung tên cơ quan) và tài liệu tiếng Anh.
-- Thử thêm trên AutoCAD 2021–2025, Python 3.13 và bản vẽ lắp lớn nhiều layout.
+- Thử thêm trên AutoCAD 2021–2025 và bản vẽ lắp lớn nhiều layout.
 
 ## Đóng góp và báo lỗi
 
@@ -421,4 +427,4 @@ Chi tiết từng thay đổi: [CHANGELOG.md](CHANGELOG.md).
 - Mã nguồn phát hành theo giấy phép [MIT](LICENSE).
 - Ý tưởng mô hình bằng chứng, profile nghiệm thu và luồng DWG nguồn tham khảo từ [pengxiaoan/autocad-dwg-redraw-skill](https://github.com/pengxiaoan/autocad-dwg-redraw-skill). Repo đó không có giấy phép nên **không sao chép mã**; bảng đối chiếu chức năng ở [NOTICE.md](NOTICE.md).
 - Trị số tiêu chuẩn: [STV Mechanical Standard](https://github.com/gennhan/STV-Mechanical-Standard), nhúng dưới dạng submodule.
-- Thư viện: ezdxf (MIT), OpenCV (Apache 2.0), Pillow (HPND), pywin32 (PSF), **PyMuPDF (AGPL/thương mại)** – lưu ý PyMuPDF nếu phân phối kèm sản phẩm đóng.
+- Thư viện: ezdxf (MIT), OpenCV (Apache 2.0), Pillow (HPND), Shapely (BSD-3-Clause), pywin32 (PSF), **PyMuPDF (AGPL/thương mại)** – lưu ý PyMuPDF nếu phân phối kèm sản phẩm đóng.

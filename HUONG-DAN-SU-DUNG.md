@@ -23,22 +23,27 @@ Mọi luồng đều tạo một **spec** (bản đặc tả JSON `stv.dwg/1.0`)
 Trị số tiêu chuẩn (nét, chữ, kích thước, khung tên) lấy từ **STV Mechanical Standard**, nhúng trong thư mục `standards/`.
 
 ## 2. Cài đặt (một lần)
-**Yêu cầu:** Windows, Python 3.14, AutoCAD 2027 (đã thử; 2020 dùng được phần COM nếu còn cài). Các phần kiểm spec, ghi DXF, chạy test không cần AutoCAD.
+**Yêu cầu:** Windows, Python 3.14 (hoặc 3.13), AutoCAD 2027 (đã thử; 2020 dùng được phần COM nếu còn cài). Các phần kiểm spec, ghi DXF, chạy test không cần AutoCAD.
 
 1. Lấy mã nguồn, **kèm submodule** tiêu chuẩn (thay `<repo>` bằng địa chỉ kho Git của anh):
    ```bash
    git clone --recurse-submodules <repo> AutoCAD-STV-Skills
    ```
    Đã có sẵn bản sao mà thiếu `standards/` thì chạy `git submodule update --init`.
-2. Cài thư viện Python:
+2. Cài thư viện Python vào môi trường ảo `.venv`, chạy từ thư mục skill:
    ```bash
-   py -3.14 -m pip install --user -r requirements.txt
+   py -3.14 -m venv .venv
    ```
-   Kiểm máy (chỉ đọc, không mở AutoCAD): `py -3.14 -X utf8 scripts/kiem_moi_truong.py` – báo phiên bản Python, thư viện thiếu hoặc cũ, submodule `standards/`, font `ariali.ttf`, AutoCAD trong config (ProgID, acad.exe), STVPlot. Lỗi là phần lõi không chạy được; cảnh báo là một luồng không chạy được (thiếu AutoCAD thì vẫn dùng được phần DXF).
+   ```bash
+   .venv/Scripts/python -m pip install -r requirements.txt
+   ```
+   Khi có `.venv`, thay `py -3.14` trong mọi lệnh bằng `.venv/Scripts/python`. Không dùng môi trường ảo thì chạy `py -3.14 -m pip install --user -r requirements.txt`. Mỗi lần cập nhật skill nên chạy lại lệnh cài, vì danh sách thư viện có thể đổi.
+
+   Kiểm máy (chỉ đọc, không mở AutoCAD): `.venv/Scripts/python -X utf8 scripts/kiem_moi_truong.py` – báo phiên bản Python, thư viện thiếu hoặc cũ, submodule `standards/`, font `ariali.ttf`, AutoCAD trong config (ProgID, acad.exe), STVPlot. Lỗi là phần lõi không chạy được; cảnh báo là một luồng không chạy được (thiếu AutoCAD thì vẫn dùng được phần DXF).
 3. Chép `config/site.example.json` thành `config/site.local.json` và sửa cho đúng máy:
    - `autocad.phien_ban_mac_dinh`, `progid`, `acad_exe`;
    - `khung.thu_muc_mau`: thư mục các file `Mau A0.dwg` … `Mau A4.dwg`;
-   - `stvplot.lsp`: đường dẫn file Lisp STVPlot.
+   - `stvplot.lsp`: file Lisp STVPlot, hoặc thư mục chứa các thư mục `STVPlot …` (tự lấy bản mới nhất).
 
    File này không đưa lên Git. Họ tên người ký mặc định chỉ nằm ở đây.
 4. Kiểm offline:
@@ -117,6 +122,8 @@ Lệnh này cập nhật `data/khung_mau.json` (khung, khung tên, thuộc tính
 | Chữ tiếng Việt lỗi trong DWG cũ | Chữ TCVN3: dùng W3 (`tcvn_fix.py`) để chuyển sang Unicode |
 | W1 báo `needs_review` vì tỷ lệ | Tỷ lệ khung tên khác tỷ lệ đo: khai `--ty-le` hoặc `--meta` |
 | W2 nhận sai khổ giấy | Khai `--kho A3`; nên chụp/scan thẳng, đủ bốn góc khung, ≥ 150 dpi |
+| `ModuleNotFoundError: No module named 'shapely'` khi chạy W1 | Bản cài trước 1.2.1 thiếu thư viện này: chạy lại lệnh cài ở mục 2 |
+| Cảnh báo `stvplot_lsp` | STVPlot đã đổi tên file theo bản; script đã dùng bản mới nhất bên cạnh. Sửa `stvplot.lsp` trong `site.local.json` để hết cảnh báo |
 | Hộp thoại bảo mật Lisp chặn STVPlot | Thư mục STVPlot chưa nằm trong TRUSTEDPATHS: chạy lại `stvplot_run.py` (script tự thêm) |
 
 Lỗi COM chi tiết: `references/R3_ket-noi-autocad.md`.
@@ -138,7 +145,7 @@ Lỗi COM chi tiết: `references/R3_ket-noi-autocad.md`.
   ```bash
   claude plugin eval . --allow-tools Write,Edit,Bash --scaffold
   ```
-  Đây là lượt chạy model thật, có tính phí.
+  Đây là lượt chạy model thật, có tính phí. Trên Windows phải chạy trong WSL2: `claude plugin eval` từ chối ca cần Bash khi không có sandbox.
 
 ## 9. Cập nhật
 - Skill: `git pull` (nếu dùng liên kết thư mục thì không phải chép lại).

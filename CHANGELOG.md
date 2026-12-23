@@ -1,5 +1,16 @@
 # Nhật ký thay đổi
 
+## 1.2.1 – 23/12/2026 (lô M: vá cài đặt)
+- **`requirements.txt` thiếu `shapely`**: W1 (`scripts/pdf/views.py`, `verify.py`) import thư viện này từ đầu nhưng chưa khai báo, nên máy cài mới gặp `ModuleNotFoundError` khi chuyển PDF. Đã thêm `shapely>=2.2` vào `requirements.txt` và `kiem_moi_truong.py`; test mới so mọi thư viện mà mã import với hai danh sách này. **Bản cài cũ cần chạy lại lệnh cài thư viện.**
+- **Hướng dẫn cài bằng môi trường ảo** `.venv` trong thư mục skill (cài `--user` vẫn dùng được). `kiem_moi_truong` gợi ý lệnh cài theo đúng Python đang chạy.
+- **Tìm STVPlot theo phiên bản** (`lib/stvplot.py`): `stvplot.lsp` nhận file, thư mục của một bản, hoặc thư mục chứa các thư mục `STVPlot …`. File khai báo không còn (STVPlot đổi tên file theo bản) thì lấy bản mới nhất bên cạnh và ghi cảnh báo `stvplot_lsp`. `--lsp` chỉ sai file thì vẫn báo lỗi.
+- **DIMCEN = 0** trong dimstyle TCVN ở cả ba backend (DXF, COM, AutoLISP): kích thước bán kính/đường kính không tự vẽ dấu tâm, hết cảnh các dấu "+" chồng nhau khi nhiều kích thước chung tâm. Tâm thể hiện bằng `center_mark` [KN].
+- **Bỏ mã chết**: phần gọi cầu nối nodal-acad và `choose_backend` trong `acad_link` (không lệnh nào dùng), cùng hai khóa config `backend_uu_tien`, `nodal_server_exe`. `site.local.json` cũ còn hai khóa này vẫn chạy.
+- **CI GitHub Actions** (`.github/workflows/test.yml`): test offline trên Windows, Python 3.14 và 3.13, từ bản clone mới.
+- **Python 3.13**: chạy đủ test offline. Sửa hai test chỉ đạt trên máy phát triển (cần có `site.local.json`; đòi đúng Python 3.14).
+- Tài liệu eval: trên Windows gốc, `claude plugin eval` từ chối ca cần Bash; phải chạy trong WSL2.
+- 218 test offline (thêm `tests/test_lo_m.py`).
+
 ## 1.2.0 – 10/12/2026 (lô L: chạy nhanh hơn, chạy độc lập)
 Nghiên cứu tối ưu (`Test_Skill\toi_uu\BAO_CAO_TOI_UU.md`): đo từng lệnh, profile điểm nóng, chỉ giữ thay đổi cho kết quả giống hệt.
 - **Chạy lô một phiên AutoCAD** – `scripts/chay_lo.py --lenh lo.txt`: nhiều lệnh trong một tiến trình, AutoCAD mở một lần (khi lệnh đầu tiên cần) và đóng khi hết lô. Mỗi lệnh COM chạy riêng mất ~13 s chỉ để khởi động/đóng AutoCAD; lô 6 lệnh COM: 103 s → 38 s. Một lệnh lỗi không làm mất kết quả lệnh sau; báo cáo `stv.chay_lo` ghi mã thoát, thời gian từng lệnh. `acad_link.dung_chung()`: `ComSession` trong khối mượn phiên chủ, đóng chỉ đóng bản vẽ của mình; `--attach` không bao giờ mượn.

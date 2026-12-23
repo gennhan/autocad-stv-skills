@@ -1,9 +1,11 @@
-# AutoCAD STV Skills – thư viện Python. Cài: py -3.14 -m pip install --user -r requirements.txt
+# AutoCAD STV Skills – thư viện Python. Cài: py -3.14 -m venv .venv
+#   rồi .venv/Scripts/python -m pip install -r requirements.txt
 # Phiên bản tối thiểu = bản đã chạy đủ test (10/12/2026, Python 3.14). Kiểm máy: scripts/kiem_moi_truong.py
 ezdxf>=1.4.5                     # đọc/ghi DXF, backend vẽ không cần AutoCAD
 numpy>=2.5
 opencv-python-headless>=5.1      # ảnh/scan (W2), chồng hình
 pillow>=13.0
+shapely>=2.2                     # PDF (W1): gom hình chiếu, chồng hình
 pymupdf>=1.28                    # PDF (W1), ảnh xem trước PDF – giấy phép AGPL/thương mại
 pywin32>=312; sys_platform == "win32"   # điều khiển AutoCAD qua COM
 pytest>=9.2                      # test offline

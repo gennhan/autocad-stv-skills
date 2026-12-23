@@ -1,19 +1,14 @@
 # -*- coding: utf-8 -*-
 """Kết nối AutoCAD (references/R3_ket-noi-autocad.md).
 
-Hai backend:
-- "mcp": cầu nối nodal-acad (người dùng bật bằng lệnh NODALMCPSTART trong phiên AutoCAD). Gọi qua
-  Nodal.AcadMcp.Server.exe call <tool> @args.json.
-- "com": pywin32. Mặc định MỞ PHIÊN AUTOCAD RIÊNG theo ProgID của phiên bản trong config; chỉ gắn vào
-  phiên đang mở khi được yêu cầu (attach=True), để không đụng bản vẽ người dùng đang làm.
+Dùng pywin32 (COM). Mặc định MỞ PHIÊN AUTOCAD RIÊNG theo ProgID của phiên bản trong config; chỉ gắn vào phiên đang mở
+khi được yêu cầu (attach=True), để không đụng bản vẽ người dùng đang làm.
 
 Quy tắc: chỉ thử lại khi AutoCAD báo bận (RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER);
 mọi lỗi khác báo ngay. Phép gán thuộc tính COM cũng được thử lại khi bận (install_setattr_retry)."""
 import contextlib
-import json
 import os
 import subprocess
-import tempfile
 import time
 from pathlib import Path
 
@@ -40,7 +35,7 @@ def _com():
         import pywintypes
         import win32com.client
     except ImportError as exc:
-        raise AcadError("Thiếu pywin32: py -3.14 -m pip install --user pywin32") from exc
+        raise AcadError("Thiếu pywin32: cài theo requirements.txt (README, mục Cài đặt)") from exc
     return pythoncom, pywintypes, win32com.client
 
 
@@ -429,67 +424,3 @@ def _wait_exit(pid, timeout):
             return True
         time.sleep(1.0)
     return False
-
-
-# ---------------------------------------------------------------- MCP (nodal-acad)
-
-def nodal_exe():
-    return Path(config.expand(config.site()["autocad"].get("nodal_server_exe", "")))
-
-
-def mcp_available(timeout=15):
-    exe = nodal_exe()
-    if not exe.is_file():
-        return False
-    try:
-        r = subprocess.run([str(exe), "ping"], capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return r.returncode == 0
-
-
-def mcp_call(tool, args=None, timeout=120):
-    """Gọi một tool nodal-acad. Mã thoát: 0 chạy được, 1 tool báo lỗi, 2 không tới được AutoCAD."""
-    exe = nodal_exe()
-    if not exe.is_file():
-        raise AcadError(f"Không thấy Nodal.AcadMcp.Server.exe tại {exe}")
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
-        json.dump(args or {}, f, ensure_ascii=False)
-        arg_file = f.name
-    try:
-        r = subprocess.run([str(exe), "call", tool, "@" + arg_file, "--timeout", str(timeout)],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout + 30)
-    finally:
-        os.unlink(arg_file)
-    if r.returncode == 2:
-        raise AcadError("Cầu nối nodal-acad chưa bật: gõ NODALMCPSTART trong AutoCAD. " + r.stdout.strip())
-    try:
-        reply = json.loads(r.stdout)
-    except json.JSONDecodeError:
-        reply = {"raw": r.stdout.strip()}
-    if r.returncode != 0:
-        raise AcadError(f"nodal-acad {tool} báo lỗi: {reply}")
-    return reply
-
-
-# ---------------------------------------------------------------- chọn backend
-
-def com_available():
-    try:
-        _com()
-        return True
-    except AcadError:
-        return False
-
-
-def choose_backend(prefer=None):
-    """'mcp' | 'com' theo thứ tự ưu tiên trong config (hoặc prefer). Không có backend nào → AcadError."""
-    order = [prefer] if prefer else config.site()["autocad"].get("backend_uu_tien", ["mcp", "com"])
-    for b in order:
-        if b == "mcp" and mcp_available():
-            return "mcp"
-        if b == "com" and com_available():
-            return "com"
-    raise AcadError(f"Không có backend AutoCAD khả dụng trong {order}")

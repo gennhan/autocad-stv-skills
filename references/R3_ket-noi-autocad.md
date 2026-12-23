@@ -7,9 +7,6 @@ Mã: `scripts/lib/acad_link.py`. Cấu hình: `config/site.local.json` (không c
 |---|---|---|
 | `dxf` (ezdxf) | Mặc định của `draw_spec.py` và `tcvn_setup.py` khi ghi `.dxf` | Không cần AutoCAD, kết quả tất định. Muốn ra `.dwg` thì AutoCAD mở DXF rồi lưu DWG |
 | `com` (pywin32) | Vẽ trực tiếp, chuyển DXF→DWG, tạo `.dwt`, kiểm DWG | **Phiên AutoCAD riêng** (`DispatchEx`), tự đóng khi xong |
-| `mcp` (nodal-acad) | Khi cầu nối được bật | Bản 1.0 chưa dùng để vẽ (cầu nối chưa chạy được trên máy phát triển); mọi script dùng COM. Danh sách tool chỉ lấy được khi cầu nối bật |
-
-`choose_backend()` thử lần lượt theo `autocad.backend_uu_tien`.
 
 ## Phiên bản trên máy GENNHAN01 (09/12/2026)
 | ProgID | Trỏ tới | Dùng được |
@@ -55,10 +52,8 @@ Cú pháp dùng được: `-PDFIMPORT⏎F⏎<đường dẫn pdf>⏎<số trang>
 ## Kiểu lưu (AcSaveAsType)
 `.dwg` → 64 (ac2018_dwg), `.dxf` → 65, `.dwt` → 66. Đã thử `.dwg` và `.dwt` trên AutoCAD 2027.
 
-## nodal-acad
-- Server `%LOCALAPPDATA%\Nodal.AcadMcp\server\Nodal.AcadMcp.Server.exe`. Lệnh: `ping`, `tools`, `guide`, `call <tool> @args.json`. Mã thoát: 0 chạy được, 1 tool báo lỗi, 2 không tới được AutoCAD.
-- Người dùng phải gõ `NODALMCPSTART` trong phiên AutoCAD; cầu nối chạy được mã tùy ý nên không tự bật.
-- Server khuyến cáo không điều khiển AutoCAD qua COM ngoài tiến trình trên **phiên đang làm việc**. Vì vậy COM ở đây chỉ chạy trên phiên riêng.
+## Cầu nối nodal-acad (không dùng)
+Từ 1.2.1 đã bỏ mã gọi nodal-acad: chưa lệnh nào dùng tới. Lưu ý còn giá trị: server này khuyến cáo không điều khiển AutoCAD qua COM ngoài tiến trình trên **phiên đang làm việc**, nên COM ở đây chỉ chạy trên phiên riêng.
 
 ## GĐ7 (v1.1.0)
 - **Cố ý không kế thừa** từ repo tham khảo: `--restart-autocad` (chạy `taskkill /IM acad.exe /F`, tắt mọi AutoCAD, mất bản vẽ chưa lưu) và việc mặc định gắn `GetActiveObject` vào phiên người dùng. Thay bằng phiên riêng của `ComSession`.

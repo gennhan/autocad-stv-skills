@@ -13,14 +13,9 @@
         "_ghi_chu": "Máy GENNHAN01 (09/12/2026): ProgID còn trong registry nhưng acad.exe 2020 đã gỡ → 'Class not registered'."
       }
     },
-    "backend_uu_tien": [
-      "mcp",
-      "com"
-    ],
     "gan_phien_dang_mo": false,
     "hien_cua_so": true,
-    "template_dwt": "",
-    "nodal_server_exe": "%LOCALAPPDATA%\\Nodal.AcadMcp\\server\\Nodal.AcadMcp.Server.exe"
+    "template_dwt": ""
   },
   "ban_ve": {
     "kho_giay_mac_dinh": "A3",
@@ -41,7 +36,7 @@
     "BK": {}
   },
   "stvplot": {
-    "lsp": "D:\\Claude\\LispCAD\\STVPlot V2.4.0\\STVPlot_V2.4.lsp",
-    "_ghi_chu": "Dùng cho scripts/stvplot_run.py (lệnh STVPLOT-AUTO)."
+    "lsp": "D:\\Claude\\LispCAD",
+    "_ghi_chu": "Dùng cho scripts/stvplot_run.py (lệnh STVPLOT-AUTO). File STVPlot_V*.lsp, thư mục chứa nó, hoặc thư mục chứa các thư mục 'STVPlot …' (tự lấy bản mới nhất)."
   }
 }

@@ -28,6 +28,7 @@ def test_body_ngan():
 def test_file_duoc_nhac_toi_ton_tai():
     refs = set(re.findall(r"(?:references|scripts|data|config|standards)/[\w./-]+\.(?:md|py|json)", TEXT))
     assert refs
+    refs.discard("config/site.local.json")                    # file riêng của máy, không có trong bản clone mới
     missing = [r for r in refs if not (ROOT / r).exists() and not (ROOT / "scripts" / r).exists()]
     assert not missing, missing
 

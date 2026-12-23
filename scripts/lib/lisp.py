@@ -556,7 +556,7 @@ def generate(raw, res, dxf_doc, source_name="spec"):
     ds = t["dim_style"]
     sysvars = {"DIMTXT": v["dimtxt"], "DIMASZ": v["dimasz"], "DIMEXE": v["dimexe"], "DIMEXO": v["dimexo"],
                "DIMGAP": v["dimgap"], "DIMTAD": 1, "DIMTIH": 0, "DIMTOH": 0, "DIMDEC": v["dimdec"],
-               "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMTXSTY": t["text_style"]["ten"], "DIMLUNIT": 2,
+               "DIMZIN": v["dimzin"], "DIMDSEP": v["dimdsep"], "DIMCEN": v["dimcen"], "DIMTXSTY": t["text_style"]["ten"], "DIMLUNIT": 2,
                "DIMSCALE": g.ks(1.0), "DIMBLK": ds["mui_ten_block"], "INSUNITS": specmod.UNITS.get(meta.get("units", "mm"), 4),
                "MEASUREMENT": 1, "LTSCALE": g.ks(v["ltscale"]), "PSLTSCALE": 1, "LWDISPLAY": 1}
     lisp_vals = {"DIMSCALE", "LTSCALE"}                  # đã là mã LISP (số hoặc biểu thức của tỷ lệ)

@@ -31,7 +31,7 @@ Skill **thao tác AutoCAD**. Trị số tiêu chuẩn (nét, chữ, kích thư�
 
 Luồng chưa xong hoặc entity chưa hỗ trợ: nói rõ với người dùng, không tự chế quy trình thay thế âm thầm.
 
-## Lệnh chính (Python 3.14: `py -3.14 -X utf8`)
+## Lệnh chính (`py -3.14 -X utf8`; thư mục skill có `.venv` thì dùng `.venv/Scripts/python -X utf8`)
 ```
 scripts/validate_spec.py --spec spec.json [--profile thiet-ke] [--report r.json]
 scripts/draw_spec.py --spec spec.json --out ra.dxf                 # ezdxf, không cần AutoCAD (+ xem trước, manifest)
@@ -68,7 +68,7 @@ scripts/dong_goi.py                                                 # đóng gó
 - Khổ giấy chọn nhóm nét: A4–A3 → 0,5/0,25; A2–A0 → 0,7/0,35 (`standards/…/C02` §2.2).
 
 ## Cài đặt môi trường (một lần)
-- `py -3.14 -m pip install --user -r requirements.txt`; kiểm máy: `scripts/kiem_moi_truong.py` (Python, thư viện, standards/, font, AutoCAD trong config).
+- `py -3.14 -m venv .venv` rồi `.venv/Scripts/python -m pip install -r requirements.txt` (hoặc `py -3.14 -m pip install --user -r requirements.txt`); kiểm máy: `scripts/kiem_moi_truong.py` (Python, thư viện, standards/, font, AutoCAD trong config).
 - Chép `config/site.example.json` → `config/site.local.json`, sửa phiên bản/ProgID AutoCAD nếu khác.
 - Kiểm offline: `py -3.14 -X utf8 -m pytest -q tests`.
 
@@ -76,7 +76,7 @@ scripts/dong_goi.py                                                 # đóng gó
 - `references/00_index.md` – mục lục.
 - `references/R1_spec-stv-dwg.md` – cấu trúc spec, entity, ràng buộc, tham số, tương thích spec v2.
 - `references/R2_nghiem-thu.md` – profile, trạng thái, report contract, manifest, xem trước, chồng hình, kiểm ảnh.
-- `references/R3_ket-noi-autocad.md` – COM/MCP, lỗi thường gặp, dọn phiên, chạy AutoLISP.
+- `references/R3_ket-noi-autocad.md` – COM, lỗi thường gặp, dọn phiên, chạy AutoLISP.
 - `references/R4_anh-xa-tcvn-cad.md` – bảng layer, nét, chữ (Arial nghiêng), dimstyle và nguồn.
 - `references/R5_khung-ban-ve-mau.md` – khung A0–A4, khung tên có thuộc tính, cập nhật khi cơ quan đổi mẫu.
 - `references/W1_pdf-vector-sang-dwg.md` – PDF vector → DWG, chế độ thô.

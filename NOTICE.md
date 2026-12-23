@@ -43,7 +43,7 @@ Mọi chức năng của repo tham khảo đều có chức năng tương ứng 
 `D:\Claude\AutoCAD STV Skills\Template\Mau A0.dwg` … `Mau A4.dwg` (09/12/2026). `scripts/tao_khung.py` trích nét và nhãn của block `Khung ten 1`, `Khung ten BK` cùng kích thước khung vào `data/khung_mau.json` (kèm sha256). Không chép file DWG vào repo. Họ tên người ký trong mẫu chỉ ghi vào `config/site.local.json`.
 
 ## STVPlot
-`D:\Claude\LispCAD\STVPlot V2.4.0` (của người dùng). `scripts/stvplot_run.py` chỉ nạp và gọi lệnh `STVPLOT-AUTO`, không chép mã Lisp.
+`D:\Claude\LispCAD\STVPlot …` (của người dùng). `scripts/stvplot_run.py` chỉ nạp và gọi lệnh `STVPLOT-AUTO`, không chép mã Lisp.
 
 ## STV Mechanical Standard
 https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submodule `standards/` (tag v1.1.0). Đây là nguồn của mọi trị số tiêu chuẩn.
@@ -52,4 +52,4 @@ https://github.com/gennhan/STV-Mechanical-Standard, nhúng dưới dạng submod
 Thư mục `evals/` theo định dạng tình huống của skill-creator / `claude plugin eval` (schema 1.1) và dạng bộ câu kích hoạt `[{query, should_trigger}]`. Không chép mã.
 
 ## Thư viện
-ezdxf (MIT), PyMuPDF (AGPL/thương mại), pywin32 (PSF), OpenCV (Apache 2.0), Pillow (HPND).
+ezdxf (MIT), PyMuPDF (AGPL/thương mại), pywin32 (PSF), OpenCV (Apache 2.0), Pillow (HPND), Shapely (BSD-3-Clause).

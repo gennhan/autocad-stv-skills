@@ -45,6 +45,7 @@ Tên layer theo `standards/config/site.example.json` (mục `inventor.layer`), �
 | DIMTAD = 1, DIMTIH = DIMTOH = 0 | chữ phía trên, song song đường kích thước | C04 §3 |
 | DIMDSEP | `,` | dấu phẩy thập phân (C04 §9) |
 | DIMDEC = 2, DIMZIN = 8 | bỏ số 0 thừa (120 thay vì 120,00) | [KN] |
+| DIMCEN | 0 | [KN]: kích thước bán kính/đường kính không tự vẽ dấu tâm (nhiều kích thước chung tâm thì dấu "+" chồng nhau); tâm vẽ bằng `center_mark` |
 | DIMTXSTY | TCVN | |
 | DIMCLRD/E/T | ByBlock (theo layer Kich thuoc) | |
 

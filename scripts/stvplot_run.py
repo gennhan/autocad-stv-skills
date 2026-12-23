@@ -18,15 +18,16 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import config  # noqa: E402
+from lib import config, stvplot  # noqa: E402
 from lib.report import Report  # noqa: E402
 
 
 def _lsp_path(arg=None):
-    p = Path(config.expand(arg or config.site().get("stvplot", {}).get("lsp", "")))
-    if not p.is_file():
-        raise SystemExit(f"Không thấy file STVPlot: {p} (khai báo stvplot.lsp trong config/site.local.json)")
-    return p
+    """(file Lisp, ghi chú). `--lsp` phải đúng; đường dẫn trong config đã cũ thì lấy bản mới nhất bên cạnh."""
+    p, note = stvplot.find_lsp(arg or config.site().get("stvplot", {}).get("lsp", ""), exact=bool(arg))
+    if p is None:
+        raise SystemExit(f"{note} (khai báo stvplot.lsp trong config/site.local.json hoặc dùng --lsp)")
+    return p, note
 
 
 PAPERS = {"A0": "ISO_full_bleed_A0_(841.00_x_1189.00_MM)", "A1": "ISO_full_bleed_A1_(594.00_x_841.00_MM)",
@@ -72,11 +73,13 @@ def run(dwg, out_pdf, ctb="monochrome.ctb", name_attr="KY_HIEU", lsp=None, versi
         report_path=None, kho=None):
     from lib.acad_link import ComSession, com_attr
     dwg, out_pdf = Path(dwg).resolve(), Path(out_pdf).resolve()
-    lsp = _lsp_path(lsp)
+    lsp, lsp_note = _lsp_path(lsp)
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     if out_pdf.exists():
         out_pdf.unlink()
     rep = Report("stv.stvplot_run", None, [str(dwg), str(lsp)])
+    if lsp_note:
+        rep.warn("stvplot_lsp", lsp_note + " – sửa stvplot.lsp trong config/site.local.json")
     t0 = time.time()
     with ComSession(version=version) as s:
         doc = s.open(dwg, read_only=True)
@@ -132,7 +135,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="File PDF gộp")
     ap.add_argument("--ctb", default="monochrome.ctb", help="Bảng nét in (mặc định monochrome.ctb – in đen)")
     ap.add_argument("--ten-theo", default="KY_HIEU", help="Thuộc tính khung tên dùng làm bookmark")
-    ap.add_argument("--lsp", help="Đường dẫn STVPlot_V*.lsp (mặc định config stvplot.lsp)")
+    ap.add_argument("--lsp", help="File STVPlot_V*.lsp hoặc thư mục chứa nó (mặc định config stvplot.lsp)")
     ap.add_argument("--kho", choices=list(PAPERS), help="Khổ cho loại khung đa số (mặc định tự đếm block khung)")
     ap.add_argument("--version")
     ap.add_argument("--report")

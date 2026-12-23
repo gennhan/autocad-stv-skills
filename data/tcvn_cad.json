@@ -67,6 +67,7 @@
     "dimdec": 2,
     "dimzin": 8,
     "dimdsep": ",",
-    "_kn": ["dimasz_he_so_net_dam = 6 (C04 chỉ nói 'tỉ lệ với chiều rộng nét đậm')", "dimgap = 1,0", "dimexo = 0 (đường gióng bắt đầu từ đường bao)", "dimdec = 2 kèm dimzin = 8 (bỏ số 0 thừa)"]
+    "dimcen": 0,
+    "_kn": ["dimasz_he_so_net_dam = 6 (C04 chỉ nói 'tỉ lệ với chiều rộng nét đậm')", "dimgap = 1,0", "dimexo = 0 (đường gióng bắt đầu từ đường bao)", "dimdec = 2 kèm dimzin = 8 (bỏ số 0 thừa)", "dimcen = 0 (kích thước bán kính/đường kính không tự vẽ dấu tâm; tâm thể hiện bằng đường tâm, center_mark – mặc định AutoCAD 0,09 làm các dấu '+' của nhiều kích thước chồng nhau tại tâm)"]
   }
 }

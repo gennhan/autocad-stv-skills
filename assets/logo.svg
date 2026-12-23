@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AutoCAD STV Skills">
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#0F4C81"/>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M28 34H88L100 46V78H28Z" stroke-width="5"/>
+    <circle cx="64" cy="56" r="11" stroke-width="4"/>
+    <path d="M46 56H82M64 38V74" stroke="#FFC857" stroke-width="1.8" stroke-dasharray="9 3 2 3"/>
+    <path d="M28 85V104M100 85V104" stroke-width="2"/>
+    <path d="M36 99H92" stroke-width="2"/>
+  </g>
+  <path d="M28 99L39 95.5V102.5ZM100 99L89 95.5V102.5Z" fill="#FFFFFF"/>
+</svg>
